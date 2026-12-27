@@ -1,0 +1,2252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>놀세이버 일정 확인 · 관리자</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --surface-2: #eef2f6;
+      --ink: #16202e;
+      --ink-muted: #5d697a;
+      --line: #dfe5ee;
+      --primary: #0f766e;
+      --primary-soft: #e4f4f1;
+      --nolsaver: #d97706;
+      --nolsaver-soft: #fef3c7;
+      --nolsaver-border: #f59e0b;
+      --child: #e11d48;
+      --child-soft: #ffe4e6;
+      --child-border: #fb7185;
+      --moved: #4f46e5;
+      --moved-soft: #e0e7ff;
+      --contract: #b91c1c;
+      --contract-bg: #fef2f2;
+      --contract-border: #ef4444;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --shadow: 0 2px 10px rgba(22, 32, 46, 0.05);
+      --radius: 14px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #10151c;
+        --surface: #19212c;
+        --surface-2: #222c3a;
+        --ink: #edf2f7;
+        --ink-muted: #9aa6b8;
+        --line: #2d3848;
+        --primary: #2dd4bf;
+        --primary-soft: rgba(45, 212, 191, 0.14);
+        --nolsaver: #fbbf24;
+        --nolsaver-soft: rgba(251, 191, 36, 0.16);
+        --nolsaver-border: #f59e0b;
+        --child: #fb7185;
+        --child-soft: rgba(251, 113, 133, 0.16);
+        --child-border: #fb7185;
+        --moved: #a5b4fc;
+        --moved-soft: rgba(129, 140, 248, 0.18);
+        --contract: #fca5a5;
+        --contract-bg: rgba(239, 68, 68, 0.16);
+        --contract-border: #ef4444;
+        --ok: #4ade80;
+        --ok-soft: rgba(74, 222, 128, 0.14);
+        --shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--primary); font-weight: 700; }
+
+    .wrap {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 14px 14px calc(44px + env(safe-area-inset-bottom));
+    }
+
+    header.top {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 12px;
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .program-badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 19px;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+
+    .admin-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--primary-soft);
+      border: 1.5px solid var(--primary);
+      color: var(--ink);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .contract-alert-box {
+      background: var(--contract-bg);
+      border: 2px solid var(--contract-border);
+      border-radius: var(--radius);
+      padding: 13px 15px;
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    .contract-alert-box.show { display: block; }
+
+    .contract-alert-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--contract);
+      margin: 0 0 6px;
+    }
+
+    .contract-alert-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 0;
+      border-top: 1px dashed rgba(239, 68, 68, 0.35);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .contract-alert-item:first-child { border-top: 0; padding-top: 2px; }
+
+    .load-error {
+      display: none;
+      background: var(--contract-bg);
+      border: 1.5px solid var(--contract-border);
+      color: var(--contract);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+    .load-error.show { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      background: var(--surface-2);
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+
+    .tabs.tabs-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 9px 4px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tabs.tabs-5 .tab-btn { font-size: 12.5px; padding: 9px 2px; }
+
+    @media (max-width: 420px) {
+      .tabs.tabs-5 .tab-btn { font-size: 11.5px; }
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card-box {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 15px;
+      box-shadow: var(--shadow);
+      margin-bottom: 12px;
+      min-width: 0;
+    }
+
+    .card-box h2 { margin: 0 0 10px; font-size: 16px; }
+
+    .teacher-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .teacher-bar label { font-size: 13px; font-weight: 700; color: var(--ink-muted); white-space: nowrap; }
+
+    .teacher-bar select {
+      flex: 1 1 200px;
+      min-width: 0;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .child-chips {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .child-chip {
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .child-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .child-meta-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border-radius: 10px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-bottom: 10px;
+    }
+
+    .child-meta-banner.contract-warn {
+      background: var(--contract-bg);
+      border: 1.5px solid var(--contract-border);
+      color: var(--ink);
+    }
+
+    .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
+
+    .cal-title { font-family: "JetBrains Mono", "Pretendard", monospace; font-size: 17px; font-weight: 800; }
+
+    .nav-btn {
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink-muted); margin-bottom: 10px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    .dot.sched { background: var(--primary); }
+    .dot.nol { background: var(--nolsaver); }
+    .dot.chi { background: var(--child); }
+    .dot.mov { background: var(--moved); }
+    .dot.late { background: var(--contract-border); }
+
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+
+    .cal-dow { text-align: center; font-size: 11.5px; font-weight: 700; color: var(--ink-muted); padding: 4px 0; }
+    .cal-dow.sun { color: var(--child); }
+    .cal-dow.sat { color: var(--moved); }
+
+    .cal-cell {
+      min-height: 74px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 5px 4px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .cal-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+    .cal-cell.has-sched { background: var(--primary-soft); border-color: rgba(15, 118, 110, 0.3); }
+    .cal-cell.is-nolsaver { background: var(--nolsaver-soft); border-color: var(--nolsaver-border); }
+    .cal-cell.is-child { background: var(--child-soft); border-color: var(--child-border); }
+    .cal-cell.is-moved-target { background: var(--moved-soft); border-color: var(--moved); }
+
+    .cal-day-num {
+      font-family: "JetBrains Mono", "Pretendard", monospace;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .cal-cell.is-today .cal-day-num .d { background: var(--ink); color: var(--surface); padding: 1px 5px; border-radius: 999px; }
+
+    .cal-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      padding: 2px 3px;
+      border-radius: 5px;
+      word-break: keep-all;
+      overflow: hidden;
+    }
+
+    .cal-pill.sched { color: var(--primary); }
+    .cal-pill.nolsaver { color: var(--nolsaver); }
+    .cal-pill.child { color: var(--child); }
+    .cal-pill.moved { color: var(--moved); }
+    .cal-pill.late { background: var(--contract-border); color: #ffffff; text-align: center; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+
+    @media (max-width: 520px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cal-grid { gap: 3px; }
+      .cal-cell { min-height: 68px; padding: 4px 2px; border-radius: 8px; }
+      .cal-pill { font-size: 9.5px; }
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); margin-bottom: 4px; }
+    .stat-num { font-family: "JetBrains Mono", "Pretendard", monospace; font-size: 21px; font-weight: 800; }
+    .stat-card.nolsaver .stat-num { color: var(--nolsaver); }
+    .stat-card.child .stat-num { color: var(--child); }
+    .stat-card.late .stat-num { color: var(--contract); }
+
+    .summary-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .summary-table th, .summary-table td { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+    .summary-table th { font-size: 11.5px; color: var(--ink-muted); font-weight: 700; }
+    .summary-table td.num { text-align: right; font-family: "JetBrains Mono", "Pretendard", monospace; font-weight: 700; }
+
+    .status-chip {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .status-ok { background: var(--primary-soft); color: var(--primary); }
+    .status-warn { background: var(--nolsaver-soft); color: var(--nolsaver); }
+    .status-danger { background: var(--child-soft); color: var(--child); }
+    .status-contract { background: var(--contract-border); color: #ffffff; }
+
+    .log-item {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .log-item:last-child { border-bottom: 0; }
+    .log-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+    .log-top { font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .log-sub { color: var(--ink-muted); line-height: 1.45; }
+
+    .child-list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .child-list-item:last-child { border-bottom: 0; }
+
+    .btn-group { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+
+    .report-status-box { border-radius: 10px; padding: 9px 11px; font-size: 12.5px; font-weight: 700; line-height: 1.45; }
+    .report-status-box.ok { background: var(--ok-soft); color: var(--ok); }
+    .report-status-box.late { background: var(--contract-bg); border: 1.5px solid var(--contract-border); color: var(--contract); }
+
+    .empty-state { text-align: center; padding: 28px 16px; color: var(--ink-muted); font-size: 13.5px; line-height: 1.5; }
+    .hint-text { font-size: 12px; color: var(--ink-muted); line-height: 1.45; margin: 8px 0 0; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 40;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 450px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal h3 { margin: 0 0 8px; font-size: 17px; }
+    .modal p { margin: 0 0 12px; font-size: 13px; color: var(--ink-muted); line-height: 1.45; }
+
+    .modal-warning {
+      background: var(--contract-bg);
+      border: 1.5px solid var(--contract-border);
+      color: var(--contract);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+
+    .form-grid { display: grid; gap: 11px; }
+
+    @media (min-width: 640px) {
+      .form-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    }
+
+    label.field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; }
+
+    label.field input,
+    label.field select,
+    label.field textarea {
+      width: 100%;
+      padding: 10px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .dow-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+
+    .dow-chip {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 0;
+      border-radius: 9px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .dow-chip.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .primary-btn {
+      border: 0;
+      background: var(--primary);
+      color: #fff;
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 700;
+      padding: 12px 16px;
+      border-radius: 11px;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .primary-btn:disabled { opacity: 0.6; }
+
+    .secondary-btn {
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .danger-btn {
+      border: 1px solid var(--contract-border);
+      background: var(--contract-bg);
+      color: var(--contract);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(26px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: var(--surface);
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 60;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show { opacity: 1; }
+
+    .lock-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .lock-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .lock-card h1 { font-size: 19px; margin: 0; }
+    .lock-card p { margin: 0; font-size: 13px; color: var(--ink-muted); line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <!-- 관리자 잠금 화면 -->
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-card">
+      <span class="program-badge" style="align-self:flex-start;">장애아동발달지원사업 · 관리자</span>
+      <h1>놀세이버 일정 확인 · 관리자</h1>
+      <p id="lockDesc">관리자 비밀번호(PIN)를 입력해 주세요.</p>
+      <div class="form-grid">
+        <label class="field" id="lockPinWrap">
+          관리자 비밀번호 (4자리 이상)
+          <input type="password" id="lockPin" inputmode="numeric" autocomplete="off" placeholder="비밀번호 입력" />
+        </label>
+        <label class="field" id="lockConfirmWrap" style="display:none;">
+          비밀번호 확인
+          <input type="password" id="lockPinConfirm" inputmode="numeric" autocomplete="off" placeholder="한 번 더 입력" />
+        </label>
+      </div>
+      <button type="button" class="primary-btn" id="lockSubmitBtn">잠금 해제</button>
+      <p class="hint-text" id="lockHint"></p>
+      <p class="hint-text"><a href="./index.html">← 공유 화면 보기</a></p>
+    </div>
+  </div>
+
+  <div class="wrap" id="appRoot" style="display:none;">
+    <header class="top">
+      <div class="badge-row">
+        <span class="program-badge">장애아동발달지원사업 · 관리자</span>
+        <span class="sync-pill" id="syncStatus">불러오는 중…</span>
+      </div>
+      <h1>놀세이버 일정 확인 (관리자)</h1>
+      <p class="subtitle" id="ruleSummaryText">기준 불러오는 중…</p>
+    </header>
+
+    <div class="admin-bar" id="adminBar">
+      <span>🔓 관리자 모드 · 아동 등록·정기일정·기준 설정·삭제가 가능해요</span>
+      <div class="btn-group">
+        <button type="button" class="secondary-btn" id="changePinBtn">비밀번호 변경</button>
+        <button type="button" class="secondary-btn" id="lockBtn">잠그기</button>
+      </div>
+    </div>
+
+    <div class="load-error" id="loadErrorBox">
+      <span id="loadErrorText">데이터를 불러오지 못했어요.</span>
+      <button type="button" class="secondary-btn" id="retryBtn">다시 시도</button>
+    </div>
+
+    <section class="contract-alert-box" id="contractAlertBox" aria-live="polite">
+      <div class="contract-alert-title">🚨 중요 · 계약서 변경 필요 (정기일정 수정됨)</div>
+      <div id="contractAlertList"></div>
+    </section>
+
+    <nav class="tabs tabs-5" aria-label="화면 이동">
+      <button type="button" class="tab-btn active" data-tab="calendar">달력</button>
+      <button type="button" class="tab-btn" data-tab="overview">전체 현황</button>
+      <button type="button" class="tab-btn" data-tab="log">변동 내역</button>
+      <button type="button" class="tab-btn" data-tab="manage">아동 관리</button>
+      <button type="button" class="tab-btn" data-tab="rules">기준 설정</button>
+    </nav>
+
+    <!-- 1. 달력 -->
+    <section class="panel active" id="panel-calendar">
+      <div class="card-box">
+        <div class="teacher-bar">
+          <label for="calTeacherFilter">놀세이버</label>
+          <select id="calTeacherFilter">
+            <option value="all">전체 보기</option>
+          </select>
+        </div>
+
+        <div class="child-chips" id="childChips"></div>
+        <div class="child-meta-banner" id="childMetaBanner" style="display:none;"></div>
+
+        <div class="cal-header">
+          <button type="button" class="nav-btn" id="prevMonthBtn">◀ 이전</button>
+          <div class="cal-title" id="calMonthTitle"></div>
+          <button type="button" class="nav-btn" id="nextMonthBtn">다음 ▶</button>
+        </div>
+
+        <div class="legend">
+          <span class="legend-item"><span class="dot sched"></span>정기 일정</span>
+          <span class="legend-item"><span class="dot nol"></span>놀세이버 사유</span>
+          <span class="legend-item"><span class="dot chi"></span>아동 사유</span>
+          <span class="legend-item"><span class="dot mov"></span>변경된 보강일</span>
+          <span class="legend-item"><span class="dot late"></span>보고누락</span>
+        </div>
+
+        <div id="calendarWrap"></div>
+        <p class="hint-text">날짜를 누르면 일정변동·당일취소 입력·수정, 보고누락 수동 조정, 기록 삭제를 할 수 있어요.</p>
+      </div>
+    </section>
+
+    <!-- 2. 전체 현황 -->
+    <section class="panel" id="panel-overview">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">등록 아동 수</div>
+          <div class="stat-num" id="statChildren">0</div>
+        </div>
+        <div class="stat-card nolsaver">
+          <div class="stat-label">놀세이버 사유</div>
+          <div class="stat-num" id="statNolsaver">0</div>
+        </div>
+        <div class="stat-card child">
+          <div class="stat-label">아동 사유</div>
+          <div class="stat-num" id="statChild">0</div>
+        </div>
+        <div class="stat-card late">
+          <div class="stat-label">보고누락</div>
+          <div class="stat-num" id="statLate">0</div>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h2>🧑‍🏫 놀세이버별 일정 변동 현황</h2>
+        <div id="teacherWrap"></div>
+      </div>
+
+      <div class="card-box">
+        <h2>🧒 아동별 일정 변동 현황</h2>
+        <div id="childWrap"></div>
+      </div>
+    </section>
+
+    <!-- 3. 변동 내역 -->
+    <section class="panel" id="panel-log">
+      <div class="card-box">
+        <h2>📝 일정 변동·당일 취소 기록</h2>
+        <div id="logWrap"></div>
+      </div>
+    </section>
+
+    <!-- 4. 아동 관리 -->
+    <section class="panel" id="panel-manage">
+      <div class="card-box">
+        <h2>🗓️ 아동 정기 일정 등록 (한 명씩 입력)</h2>
+        <form id="childForm" class="form-grid">
+          <div class="form-row-2">
+            <label class="field">
+              놀세이버(놀이 교사) 이름
+              <input type="text" id="regTeacher" required placeholder="예: 김민지" />
+            </label>
+            <label class="field">
+              아동 이름
+              <input type="text" id="regChild" required placeholder="예: 김ㅇㅇ" />
+            </label>
+          </div>
+          <div class="field">
+            <span>매주 수업 요일 (여러 개 선택 가능)</span>
+            <div class="dow-picker" id="dowPicker">
+              <button type="button" class="dow-chip" data-dow="1">월</button>
+              <button type="button" class="dow-chip selected" data-dow="2">화</button>
+              <button type="button" class="dow-chip" data-dow="3">수</button>
+              <button type="button" class="dow-chip" data-dow="4">목</button>
+              <button type="button" class="dow-chip" data-dow="5">금</button>
+              <button type="button" class="dow-chip" data-dow="6">토</button>
+              <button type="button" class="dow-chip" data-dow="0">일</button>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <label class="field">
+              시작 시간
+              <input type="time" id="regStartTime" required value="17:30" />
+            </label>
+            <label class="field">
+              종료 시간
+              <input type="time" id="regEndTime" required value="19:30" />
+            </label>
+          </div>
+          <div class="form-row-2">
+            <label class="field">
+              적용 시작일 (선택)
+              <input type="date" id="regStartDate" />
+            </label>
+            <label class="field">
+              적용 종료일 (선택)
+              <input type="date" id="regEndDate" />
+            </label>
+          </div>
+          <label class="field">
+            메모 (선택)
+            <input type="text" id="regNote" placeholder="예: 계약 기간, 특이사항" />
+          </label>
+          <button type="submit" class="primary-btn">아동 일정 등록하기</button>
+        </form>
+      </div>
+
+      <div class="card-box">
+        <h2>📚 등록된 아동 목록</h2>
+        <div id="registeredListWrap"></div>
+      </div>
+    </section>
+
+    <!-- 5. 기준 설정 -->
+    <section class="panel" id="panel-rules">
+      <div class="card-box">
+        <h2>⚙️ 계약 파기 기준 설정</h2>
+        <p class="subtitle" style="margin-bottom:12px;">아직 정하지 않은 기준은 비워 두셔도 됩니다. 저장한 기준은 전체 현황의 상태 표시(정상·주의·계약 파기)에 바로 반영돼요.</p>
+        <div class="form-grid">
+          <div class="form-row-2">
+            <label class="field">
+              보고누락 계약 파기 기준 (회)
+              <input type="number" id="ruleMissedLimit" min="1" placeholder="기본: 5" />
+            </label>
+            <label class="field">
+              보고누락 주의 기준 (회)
+              <input type="number" id="ruleMissedWarn" min="1" placeholder="기본: 파기 기준 - 1" />
+            </label>
+          </div>
+          <div class="form-row-2">
+            <label class="field">
+              놀세이버 사유 계약 파기 기준 (회)
+              <input type="number" id="ruleNolsaverLimit" min="1" placeholder="미정이면 비워 두기" />
+            </label>
+            <label class="field">
+              아동 사유 계약 파기 기준 (회)
+              <input type="number" id="ruleChildLimit" min="1" placeholder="미정이면 비워 두기" />
+            </label>
+          </div>
+          <label class="field">
+            기준 메모
+            <input type="text" id="ruleMemo" placeholder="예: 월 3회 이상 변동 시 계약 해지" />
+          </label>
+          <button type="button" class="primary-btn" id="saveRulesBtn">기준 저장</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 날짜 클릭: 변동 / 취소 입력·수정 (관리자) -->
+  <div class="modal-backdrop" id="eventModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3 id="eventModalTitle">일정 상태 · 변동 기록</h3>
+      <p id="eventModalSub"></p>
+
+      <div class="form-grid">
+        <label class="field">
+          구분
+          <select id="evType">
+            <option value="rescheduled">일정 변동 (날짜·시간 변경)</option>
+            <option value="same_day_cancel">당일 취소</option>
+            <option value="scheduled">기록 지우기 (정상 일정으로 되돌리기)</option>
+          </select>
+        </label>
+
+        <div id="evChangeFields" class="form-grid">
+          <label class="field">
+            사유 주체
+            <select id="evBy">
+              <option value="nolsaver">놀세이버 사유</option>
+              <option value="child">아동 사유</option>
+            </select>
+          </label>
+
+          <div id="evRescheduleFields" class="form-grid">
+            <label class="field">
+              변경된 날짜 (선택)
+              <input type="date" id="evNewDate" />
+            </label>
+            <div class="form-row-2">
+              <label class="field">
+                변경 시작 시간
+                <input type="time" id="evNewStart" />
+              </label>
+              <label class="field">
+                변경 종료 시간
+                <input type="time" id="evNewEnd" />
+              </label>
+            </div>
+          </div>
+
+          <label class="field">
+            구체적인 변동·취소 사유
+            <textarea id="evReason" rows="2" placeholder="예: 아동 감기, 교사 개인 사정 등"></textarea>
+          </label>
+
+          <label class="field" id="evOverrideWrap">
+            보고누락 판정 (관리자 수동 조정)
+            <select id="evMissedOverride">
+              <option value="auto">자동 판정 (사전 보고 시간 기준)</option>
+              <option value="ok">정상 보고로 처리</option>
+              <option value="missed">보고누락으로 처리</option>
+            </select>
+          </label>
+
+          <div id="evReportStatusBox" class="report-status-box"></div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="danger-btn" id="evDeleteBtn" style="display:none;">기록 삭제</button>
+        <button type="button" class="secondary-btn" id="evCloseBtn">닫기</button>
+        <button type="button" class="primary-btn" id="evSaveBtn" style="flex:1">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 정기일정 수정 모달 -->
+  <div class="modal-backdrop" id="editChildModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3>정기일정 수정</h3>
+      <div class="modal-warning">
+        ⚠️ 중요: 정기일정을 변경하면 계약서 상에서도 반드시 함께 변경해야 합니다! 저장 시 화면에 '계약서 변경 필요'로 강조 표시됩니다.
+      </div>
+      <div class="form-grid">
+        <div class="form-row-2">
+          <label class="field">
+            놀세이버 이름
+            <input type="text" id="editTeacher" />
+          </label>
+          <label class="field">
+            아동 이름
+            <input type="text" id="editChildName" />
+          </label>
+        </div>
+        <div class="field">
+          <span>매주 수업 요일</span>
+          <div class="dow-picker" id="editDowPicker">
+            <button type="button" class="dow-chip" data-dow="1">월</button>
+            <button type="button" class="dow-chip" data-dow="2">화</button>
+            <button type="button" class="dow-chip" data-dow="3">수</button>
+            <button type="button" class="dow-chip" data-dow="4">목</button>
+            <button type="button" class="dow-chip" data-dow="5">금</button>
+            <button type="button" class="dow-chip" data-dow="6">토</button>
+            <button type="button" class="dow-chip" data-dow="0">일</button>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            시작 시간
+            <input type="time" id="editStartTime" />
+          </label>
+          <label class="field">
+            종료 시간
+            <input type="time" id="editEndTime" />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            적용 시작일 (선택)
+            <input type="date" id="editStartDate" />
+          </label>
+          <label class="field">
+            적용 종료일 (선택)
+            <input type="date" id="editEndDate" />
+          </label>
+        </div>
+        <label class="field">
+          메모 (선택)
+          <input type="text" id="editNote" />
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" id="editChildCloseBtn">닫기</button>
+        <button type="button" class="primary-btn" id="editChildSaveBtn" style="flex:1">수정 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 관리자 비밀번호 변경 모달 -->
+  <div class="modal-backdrop" id="pinModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3>관리자 비밀번호 변경</h3>
+      <p>현재 비밀번호를 확인한 뒤 새 비밀번호로 바꿉니다. (4자리 이상)</p>
+      <div class="form-grid">
+        <label class="field">
+          현재 비밀번호
+          <input type="password" id="pinOld" inputmode="numeric" autocomplete="off" />
+        </label>
+        <label class="field">
+          새 비밀번호
+          <input type="password" id="pinNew" inputmode="numeric" autocomplete="off" />
+        </label>
+        <label class="field">
+          새 비밀번호 확인
+          <input type="password" id="pinNewConfirm" inputmode="numeric" autocomplete="off" />
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" id="pinCloseBtn">닫기</button>
+        <button type="button" class="primary-btn" id="pinSaveBtn" style="flex:1">변경하기</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (function () {
+      const SUPABASE_URL = "https://uawnmverfqqwbncuofta.supabase.co";
+      const SUPABASE_KEY = "sb_publishable_DrPdFtGKJljLc8qphop5bA_FmK-ixDy";
+      const DOW_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
+      const STATUS_LABEL = { rescheduled: "일정 변동", same_day_cancel: "당일 취소" };
+      const OWNER_LABEL = { nolsaver: "놀세이버 사유", child: "아동 사유" };
+      const OWNER_SHORT = { nolsaver: "교사", child: "아동" };
+      const ADMIN_SESSION_KEY = "ns_admin_unlocked";
+      const POLL_MS = 15000;
+
+      const sb = (window.supabase && SUPABASE_URL && SUPABASE_KEY)
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+        : null;
+
+      const state = {
+        children: [],
+        events: [],
+        alerts: [],
+        settings: {},
+        loading: true,
+        error: null,
+        realtime: false,
+        lastSync: null,
+        pinSet: null,
+        unlocked: false
+      };
+
+      const now = new Date();
+      let viewYear = now.getFullYear();
+      let viewMonth = now.getMonth() + 1;
+      let selectedChildId = null;
+      let activeEventCtx = null;
+      let editingChildId = null;
+      let channel = null;
+      let saving = false;
+      const pendingDelete = { childId: null, evId: null, logId: null };
+      let evDeleteArmed = false;
+
+      function pad(n) { return String(n).padStart(2, "0"); }
+      function fmtDate(y, m, d) { return y + "-" + pad(m) + "-" + pad(d); }
+      const todayStr = fmtDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+
+      function h(tag, cls, text) {
+        const el = document.createElement(tag);
+        if (cls) el.className = cls;
+        if (text !== undefined && text !== null) el.textContent = text;
+        return el;
+      }
+
+      function $(id) { return document.getElementById(id); }
+      function val(id) { return ($(id).value || "").trim(); }
+
+      function parseLocalMs(dateStr, timeStr) {
+        const p = String(dateStr).split("-").map(Number);
+        const t = String(timeStr || "00:00").split(":").map(Number);
+        return new Date(p[0], p[1] - 1, p[2], t[0] || 0, t[1] || 0, 0, 0).getTime();
+      }
+
+      function formatDateTime(ms) {
+        const d = new Date(ms);
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+      }
+
+      function formatIso(iso) {
+        if (!iso) return "-";
+        const t = new Date(iso).getTime();
+        if (isNaN(t)) return "-";
+        return formatDateTime(t);
+      }
+
+      function formatClock(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+
+      function computeDeadlineMs(child, origDate, newDate, newStartTime, status) {
+        const origStart = child.start_time || "00:00";
+        const origMs = parseLocalMs(origDate, origStart);
+        if (status === "rescheduled" && newDate) {
+          const newMs = parseLocalMs(newDate, newStartTime || origStart);
+          return Math.min(origMs, newMs);
+        }
+        return origMs;
+      }
+
+      function getRules() {
+        const s = state.settings || {};
+        const ml = Number(s.missed_limit) || 5;
+        const mwRaw = s.missed_warn;
+        const mw = (mwRaw === null || mwRaw === undefined || mwRaw === "") ? Math.max(ml - 1, 0) : Number(mwRaw);
+        return {
+          missedLimit: ml,
+          missedWarn: isNaN(mw) ? Math.max(ml - 1, 0) : mw,
+          nolsaverLimit: Number(s.nolsaver_limit) || null,
+          childLimit: Number(s.child_limit) || null,
+          memo: s.memo || ""
+        };
+      }
+
+      function schedSummary(c) {
+        const dows = (c.weekday || []).map((d) => DOW_NAMES[d]).join("·");
+        return "매주 " + dows + " " + c.start_time + "~" + c.end_time;
+      }
+
+      function hasRegularScheduleOn(child, dateStr) {
+        if (!child.weekday || !child.weekday.length) return false;
+        if (child.start_date && dateStr < child.start_date) return false;
+        if (child.end_date && dateStr > child.end_date) return false;
+        const p = dateStr.split("-").map(Number);
+        const dow = new Date(p[0], p[1] - 1, p[2]).getDay();
+        return child.weekday.includes(dow);
+      }
+
+      function showToast(msg) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2400);
+      }
+
+      // ---------- 데이터 로드 ----------
+      async function loadAll(silent) {
+        if (!sb) {
+          state.loading = false;
+          state.error = "DB 연결 설정을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
+          renderAll();
+          return;
+        }
+        if (!silent) state.loading = true;
+        try {
+          const [cRes, eRes, aRes, sRes] = await Promise.all([
+            sb.from("children").select("*"),
+            sb.from("schedule_events").select("*"),
+            sb.from("alerts").select("*").order("created_at", { ascending: false }),
+            sb.from("settings").select("*")
+          ]);
+          const firstErr = cRes.error || eRes.error || aRes.error || sRes.error;
+          if (firstErr) throw firstErr;
+
+          state.children = (cRes.data || []).slice().sort((a, b) =>
+            String(a.teacher_name + a.name).localeCompare(String(b.teacher_name + b.name), "ko"));
+          state.events = eRes.data || [];
+          state.alerts = aRes.data || [];
+          state.settings = {};
+          (sRes.data || []).forEach((r) => { state.settings[r.key] = r.value; });
+          state.error = null;
+          state.lastSync = new Date();
+          if (ruleFormFilledOnce === false) fillRuleForm();
+        } catch (err) {
+          state.error = (err && err.message) ? err.message : String(err);
+        } finally {
+          state.loading = false;
+          renderAll();
+        }
+      }
+
+      function subscribeRealtime() {
+        if (!sb) return;
+        let timer = null;
+        const trigger = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => loadAll(true), 350);
+        };
+        try {
+          channel = sb.channel("ns-admin-live-" + Math.random().toString(36).slice(2, 8))
+            .on("postgres_changes", { event: "*", schema: "public", table: "children" }, trigger)
+            .on("postgres_changes", { event: "*", schema: "public", table: "schedule_events" }, trigger)
+            .on("postgres_changes", { event: "*", schema: "public", table: "alerts" }, trigger)
+            .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, trigger)
+            .subscribe((status) => {
+              state.realtime = (status === "SUBSCRIBED");
+              renderSync();
+            });
+        } catch (e) {
+          state.realtime = false;
+        }
+      }
+
+      // ---------- 렌더 ----------
+      function renderSync() {
+        const el = $("syncStatus");
+        if (!el) return;
+        if (state.error) { el.textContent = "⚠️ 연결 확인 필요"; return; }
+        const t = state.lastSync ? formatClock(state.lastSync) : "—";
+        el.textContent = (state.realtime ? "🟢 실시간" : "🔄 자동 동기화") + " · " + t;
+      }
+
+      function renderError() {
+        const box = $("loadErrorBox");
+        const txt = $("loadErrorText");
+        if (state.error) {
+          txt.textContent = "데이터를 불러오지 못했어요: " + state.error;
+          box.classList.add("show");
+        } else {
+          box.classList.remove("show");
+        }
+      }
+
+      function renderRules() {
+        const r = getRules();
+        const parts = ["보고누락 " + r.missedLimit + "회 이상 계약 파기 (주의 " + r.missedWarn + "회)"];
+        if (r.nolsaverLimit) parts.push("놀세이버 사유 " + r.nolsaverLimit + "회");
+        if (r.childLimit) parts.push("아동 사유 " + r.childLimit + "회");
+        $("ruleSummaryText").textContent = "기준: " + parts.join(" · ") + (r.memo ? " (" + r.memo + ")" : "");
+      }
+
+      let ruleFormFilledOnce = false;
+      function fillRuleForm() {
+        if (!state.lastSync) return;
+        const r = getRules();
+        $("ruleMissedLimit").value = r.missedLimit;
+        $("ruleMissedWarn").value = r.missedWarn;
+        $("ruleNolsaverLimit").value = r.nolsaverLimit || "";
+        $("ruleChildLimit").value = r.childLimit || "";
+        $("ruleMemo").value = r.memo || "";
+        ruleFormFilledOnce = true;
+      }
+
+      function renderContractAlerts() {
+        const box = $("contractAlertBox");
+        const listEl = $("contractAlertList");
+        listEl.textContent = "";
+        const openAlerts = state.alerts.filter((a) => !a.resolved);
+        if (openAlerts.length === 0) { box.classList.remove("show"); return; }
+        box.classList.add("show");
+        openAlerts.forEach((a) => {
+          const row = h("div", "contract-alert-item");
+          const txt = h("div", null, a.message);
+          txt.style.fontWeight = "700";
+          txt.style.flex = "1";
+          txt.style.minWidth = "200px";
+          row.appendChild(txt);
+          if (state.unlocked) {
+            const doneBtn = h("button", "secondary-btn", "계약서 반영 완료");
+            doneBtn.type = "button";
+            doneBtn.addEventListener("click", () => resolveContract(a));
+            row.appendChild(doneBtn);
+          }
+          listEl.appendChild(row);
+        });
+      }
+
+      async function resolveContract(alert) {
+        if (!sb || !state.unlocked) return;
+        try {
+          if (alert.child_id) {
+            const res1 = await sb.from("alerts").update({ resolved: true }).eq("child_id", alert.child_id).eq("resolved", false);
+            if (res1.error) throw res1.error;
+            const res2 = await sb.from("children").update({ contract_change_needed: false, updated_at: new Date().toISOString() }).eq("id", alert.child_id);
+            if (res2.error) throw res2.error;
+          } else {
+            const res = await sb.from("alerts").update({ resolved: true }).eq("id", alert.id);
+            if (res.error) throw res.error;
+          }
+          await loadAll(true);
+          showToast("계약서 반영 완료로 표시했어요");
+        } catch (err) {
+          showToast("처리에 실패했어요: " + (err.message || err));
+        }
+      }
+
+      function renderSelectors() {
+        const tSel = $("calTeacherFilter");
+        const chipsEl = $("childChips");
+        const bannerEl = $("childMetaBanner");
+        const curTeacher = tSel.value || "all";
+
+        const teachers = Array.from(new Set(state.children.map((c) => c.teacher_name)))
+          .filter(Boolean)
+          .sort((a, b) => a.localeCompare(b, "ko"));
+
+        tSel.textContent = "";
+        const optAll = h("option", null, "전체 보기");
+        optAll.value = "all";
+        tSel.appendChild(optAll);
+        teachers.forEach((t) => {
+          const opt = h("option", null, t + " 놀세이버 담당 아동만 보기");
+          opt.value = t;
+          tSel.appendChild(opt);
+        });
+        tSel.value = teachers.includes(curTeacher) ? curTeacher : "all";
+
+        const filtered = tSel.value === "all" ? state.children : state.children.filter((c) => c.teacher_name === tSel.value);
+        chipsEl.textContent = "";
+
+        if (filtered.length === 0) {
+          selectedChildId = null;
+          bannerEl.style.display = "none";
+          return;
+        }
+
+        if (!filtered.some((c) => c.id === selectedChildId)) {
+          selectedChildId = filtered[0].id;
+        }
+
+        filtered.forEach((c) => {
+          const btn = h("button", "child-chip" + (c.id === selectedChildId ? " active" : ""));
+          btn.type = "button";
+          const base = tSel.value === "all" ? (c.name + " (" + c.teacher_name + ")") : c.name;
+          btn.textContent = c.contract_change_needed ? ("🚨 " + base) : base;
+          btn.addEventListener("click", () => {
+            selectedChildId = c.id;
+            renderAll();
+          });
+          chipsEl.appendChild(btn);
+        });
+
+        const activeChild = filtered.find((c) => c.id === selectedChildId);
+        if (activeChild) {
+          bannerEl.style.display = "flex";
+          bannerEl.className = "child-meta-banner" + (activeChild.contract_change_needed ? " contract-warn" : "");
+          bannerEl.textContent = "";
+          const left = h("div");
+          left.appendChild(h("strong", null, activeChild.name + " 아동 · " + schedSummary(activeChild)));
+          if (activeChild.contract_change_needed) {
+            const badge = h("div", null, "🚨 정기일정 변경됨 — 계약서 상에서도 변경 필요!");
+            badge.style.color = "var(--contract)";
+            badge.style.fontWeight = "800";
+            badge.style.marginTop = "2px";
+            left.appendChild(badge);
+          }
+          bannerEl.appendChild(left);
+          if (state.unlocked) {
+            const editBtn = h("button", "secondary-btn", "정기일정 수정");
+            editBtn.type = "button";
+            editBtn.addEventListener("click", () => openEditChildModal(activeChild));
+            bannerEl.appendChild(editBtn);
+          }
+        }
+      }
+
+      function renderCalendar() {
+        $("calMonthTitle").textContent = viewYear + "-" + pad(viewMonth);
+        const wrap = $("calendarWrap");
+        wrap.textContent = "";
+
+        if (state.loading) {
+          wrap.appendChild(h("div", "empty-state", "불러오는 중…"));
+          return;
+        }
+
+        const child = state.children.find((c) => c.id === selectedChildId);
+        if (!child) {
+          wrap.appendChild(h("div", "empty-state",
+            state.children.length === 0
+              ? "아직 등록된 아동이 없어요. '아동 관리' 탭에서 아동을 등록해 주세요."
+              : "아동을 선택해 주세요."));
+          return;
+        }
+
+        const childEvents = state.events.filter((e) => e.child_id === child.id);
+        const evByDate = {};
+        const movedIn = {};
+        childEvents.forEach((e) => {
+          evByDate[e.event_date] = e;
+          if (e.status === "rescheduled" && e.new_date && e.new_date !== e.event_date) {
+            if (!movedIn[e.new_date]) movedIn[e.new_date] = [];
+            movedIn[e.new_date].push(e);
+          }
+        });
+
+        const grid = h("div", "cal-grid");
+        DOW_NAMES.forEach((d, idx) => {
+          grid.appendChild(h("div", "cal-dow" + (idx === 0 ? " sun" : idx === 6 ? " sat" : ""), d));
+        });
+
+        const firstDow = new Date(viewYear, viewMonth - 1, 1).getDay();
+        const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
+
+        for (let i = 0; i < firstDow; i++) grid.appendChild(h("div", "cal-cell empty"));
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateStr = fmtDate(viewYear, viewMonth, day);
+          const cell = h("div", "cal-cell");
+          if (dateStr === todayStr) cell.classList.add("is-today");
+
+          const dayHead = h("div", "cal-day-num");
+          dayHead.appendChild(h("span", "d", String(day)));
+          cell.appendChild(dayHead);
+
+          const ev = evByDate[dateStr];
+          const isReg = hasRegularScheduleOn(child, dateStr);
+          const movedInList = movedIn[dateStr] || [];
+
+          if (ev) {
+            const ownerCls = ev.reason_owner === "child" ? "child" : "nolsaver";
+            cell.classList.add(ev.reason_owner === "child" ? "is-child" : "is-nolsaver");
+            cell.appendChild(h("div", "cal-pill " + ownerCls,
+              "[" + OWNER_SHORT[ev.reason_owner || "nolsaver"] + "] " + STATUS_LABEL[ev.status]));
+            if (ev.status === "rescheduled" && ev.new_date) {
+              let mt = "→ " + ev.new_date.slice(5);
+              if (ev.new_time) mt += " " + ev.new_time;
+              cell.appendChild(h("div", "cal-pill " + ownerCls, mt));
+            }
+            if (ev.is_late_report) cell.appendChild(h("div", "cal-pill late", "보고누락"));
+          } else if (isReg) {
+            cell.classList.add("has-sched");
+            cell.appendChild(h("div", "cal-pill sched", child.start_time + "~" + child.end_time));
+          }
+
+          movedInList.forEach((m) => {
+            if (!ev) cell.classList.add("is-moved-target");
+            const t = (m.new_time && m.new_end_time) ? (m.new_time + "~" + m.new_end_time) : (child.start_time + "~" + child.end_time);
+            cell.appendChild(h("div", "cal-pill moved", "변경 " + t));
+          });
+
+          cell.addEventListener("click", () => openEventModal(child, dateStr, ev || null));
+          grid.appendChild(cell);
+        }
+
+        wrap.appendChild(grid);
+      }
+
+      function statusChipFor(st, rules, limitCount) {
+        const chip = h("span", "status-chip");
+        if (st.late >= rules.missedLimit) {
+          chip.classList.add("status-danger");
+          chip.textContent = "계약 파기 (보고누락 " + st.late + "회)";
+        } else if (limitCount && st.total >= limitCount) {
+          chip.classList.add("status-danger");
+          chip.textContent = "계약 파기 기준 도달";
+        } else if (st.late >= rules.missedWarn || (limitCount && st.total >= limitCount - 1)) {
+          chip.classList.add("status-warn");
+          chip.textContent = "주의";
+        } else {
+          chip.classList.add("status-ok");
+          chip.textContent = "정상";
+        }
+        return chip;
+      }
+
+      function renderOverview() {
+        const children = state.children;
+        const events = state.events;
+        const rules = getRules();
+        const childById = {};
+        children.forEach((c) => { childById[c.id] = c; });
+
+        const changeEvents = events.filter((e) => e.status === "rescheduled" || e.status === "same_day_cancel");
+        const nolTotal = changeEvents.filter((e) => e.reason_owner === "nolsaver").length;
+        const chiTotal = changeEvents.filter((e) => e.reason_owner === "child").length;
+        const lateTotal = changeEvents.filter((e) => e.is_late_report).length;
+
+        $("statChildren").textContent = String(children.length);
+        $("statNolsaver").textContent = String(nolTotal);
+        $("statChild").textContent = String(chiTotal);
+        $("statLate").textContent = String(lateTotal);
+
+        const tMap = {};
+        children.forEach((c) => {
+          if (!tMap[c.teacher_name]) tMap[c.teacher_name] = { total: 0, late: 0 };
+        });
+        changeEvents.forEach((e) => {
+          const c = childById[e.child_id];
+          const tName = c ? c.teacher_name : "알 수 없음";
+          if (!tMap[tName]) tMap[tName] = { total: 0, late: 0 };
+          if (e.is_late_report) tMap[tName].late++;
+          if (e.reason_owner === "nolsaver") tMap[tName].total++;
+        });
+
+        const tWrap = $("teacherWrap");
+        tWrap.textContent = "";
+        const tEntries = Object.entries(tMap).sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0], "ko"));
+        if (tEntries.length === 0) {
+          tWrap.appendChild(h("p", "subtitle", "등록된 놀세이버가 없습니다."));
+        } else {
+          const tbl = h("table", "summary-table");
+          const thead = h("thead");
+          const hr = h("tr");
+          ["놀세이버", "교사사유", "보고누락", "상태"].forEach((t, i) => {
+            const th = h("th", null, t);
+            if (i > 0) th.style.textAlign = "right";
+            hr.appendChild(th);
+          });
+          thead.appendChild(hr);
+          tbl.appendChild(thead);
+          const tb = h("tbody");
+          tEntries.forEach(([name, st]) => {
+            const tr = h("tr");
+            tr.appendChild(h("td", null, name));
+            tr.appendChild(h("td", "num", st.total + "회"));
+            const tdLate = h("td", "num", st.late + "회");
+            if (st.late > 0) tdLate.style.color = "var(--contract)";
+            tr.appendChild(tdLate);
+            const td4 = h("td");
+            td4.style.textAlign = "right";
+            td4.appendChild(statusChipFor(st, rules, rules.nolsaverLimit));
+            tr.appendChild(td4);
+            tb.appendChild(tr);
+          });
+          tbl.appendChild(tb);
+          tWrap.appendChild(tbl);
+        }
+
+        const cMap = {};
+        children.forEach((c) => {
+          cMap[c.id] = { label: c.name + " (" + c.teacher_name + ")", total: 0, late: 0, contractWarn: !!c.contract_change_needed };
+        });
+        changeEvents.forEach((e) => {
+          if (!cMap[e.child_id]) cMap[e.child_id] = { label: "삭제된 아동", total: 0, late: 0, contractWarn: false };
+          if (e.is_late_report) cMap[e.child_id].late++;
+          if (e.reason_owner === "child") cMap[e.child_id].total++;
+        });
+
+        const cWrap = $("childWrap");
+        cWrap.textContent = "";
+        const cEntries = Object.values(cMap).sort((a, b) => b.total - a.total || a.label.localeCompare(b.label, "ko"));
+        if (cEntries.length === 0) {
+          cWrap.appendChild(h("p", "subtitle", "등록된 아동이 없습니다."));
+        } else {
+          const tbl = h("table", "summary-table");
+          const thead = h("thead");
+          const hr = h("tr");
+          ["아동 (놀세이버)", "아동사유", "보고누락", "상태"].forEach((t, i) => {
+            const th = h("th", null, t);
+            if (i > 0) th.style.textAlign = "right";
+            hr.appendChild(th);
+          });
+          thead.appendChild(hr);
+          tbl.appendChild(thead);
+          const tb = h("tbody");
+          cEntries.forEach((st) => {
+            const tr = h("tr");
+            tr.appendChild(h("td", null, st.label));
+            tr.appendChild(h("td", "num", st.total + "회"));
+            const tdLate = h("td", "num", st.late + "회");
+            if (st.late > 0) tdLate.style.color = "var(--contract)";
+            tr.appendChild(tdLate);
+            const td4 = h("td");
+            td4.style.textAlign = "right";
+            if (st.contractWarn) {
+              td4.appendChild(h("span", "status-chip status-contract", "계약서 변경 필요"));
+            } else {
+              td4.appendChild(statusChipFor(st, rules, rules.childLimit));
+            }
+            tr.appendChild(td4);
+            tb.appendChild(tr);
+          });
+          tbl.appendChild(tb);
+          cWrap.appendChild(tbl);
+        }
+      }
+
+      function renderLog() {
+        const wrap = $("logWrap");
+        wrap.textContent = "";
+        const childById = {};
+        state.children.forEach((c) => { childById[c.id] = c; });
+
+        const changeEvents = state.events
+          .filter((e) => e.status === "rescheduled" || e.status === "same_day_cancel")
+          .slice()
+          .sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)) || String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+
+        if (changeEvents.length === 0) {
+          wrap.appendChild(h("p", "subtitle", "아직 기록된 일정 변동이나 당일 취소가 없습니다."));
+          return;
+        }
+
+        changeEvents.forEach((e) => {
+          const c = childById[e.child_id];
+          const row = h("div", "log-item");
+          const main = h("div", "log-main");
+
+          const top = h("div", "log-top");
+          top.appendChild(h("span", null,
+            e.event_date + " · " + (c ? c.name + " (" + c.teacher_name + ")" : "삭제된 아동")
+            + " · [" + OWNER_LABEL[e.reason_owner] + " " + STATUS_LABEL[e.status] + "]"));
+          if (e.is_late_report) top.appendChild(h("span", "status-chip status-contract", "보고누락"));
+          main.appendChild(top);
+
+          const lines = [];
+          if (e.status === "rescheduled" && e.new_date) {
+            let mt = "변경일: " + e.new_date;
+            if (e.new_time) mt += " " + e.new_time + "~" + (e.new_end_time || "");
+            lines.push(mt);
+          }
+          if (e.reason_text) lines.push("사유: " + e.reason_text);
+          lines.push("보고 시각: " + formatIso(e.reported_at));
+          main.appendChild(h("div", "log-sub", lines.join(" / ")));
+          row.appendChild(main);
+
+          if (state.unlocked) {
+            const btns = h("div", "btn-group");
+            if (c) {
+              const editBtn = h("button", "secondary-btn", "수정");
+              editBtn.type = "button";
+              editBtn.addEventListener("click", () => {
+                openEventModal(c, e.event_date, e);
+              });
+              btns.appendChild(editBtn);
+            }
+            const delBtn = h("button", "danger-btn", pendingDelete.logId === e.id ? "한 번 더 누르면 삭제" : "삭제");
+            delBtn.type = "button";
+            delBtn.addEventListener("click", () => onLogDeleteClick(e.id));
+            btns.appendChild(delBtn);
+            row.appendChild(btns);
+          }
+
+          wrap.appendChild(row);
+        });
+      }
+
+      function onLogDeleteClick(evId) {
+        if (pendingDelete.logId === evId) {
+          pendingDelete.logId = null;
+          deleteEventById(evId);
+        } else {
+          pendingDelete.logId = evId;
+          renderLog();
+          setTimeout(() => {
+            if (pendingDelete.logId === evId) { pendingDelete.logId = null; renderLog(); }
+          }, 3000);
+        }
+      }
+
+      async function deleteEventById(evId) {
+        if (!sb || !state.unlocked) return;
+        const { error } = await sb.from("schedule_events").delete().eq("id", evId);
+        if (error) { showToast("삭제에 실패했어요: " + error.message); return; }
+        await loadAll(true);
+        showToast("변동 기록을 삭제했어요");
+      }
+
+      function renderRegisteredList() {
+        const wrap = $("registeredListWrap");
+        wrap.textContent = "";
+        if (state.loading) { wrap.appendChild(h("p", "subtitle", "불러오는 중…")); return; }
+        if (state.children.length === 0) {
+          wrap.appendChild(h("p", "subtitle", "아직 등록된 아동이 없습니다."));
+          return;
+        }
+        state.children.forEach((c) => {
+          const row = h("div", "child-list-item");
+          const info = h("div");
+          const title = h("div", null, (c.contract_change_needed ? "🚨 " : "") + c.name + " (놀세이버: " + c.teacher_name + ")");
+          title.style.fontWeight = "700";
+          info.appendChild(title);
+          let period = "";
+          if (c.start_date || c.end_date) period = " · " + (c.start_date || "") + " ~ " + (c.end_date || "");
+          info.appendChild(h("div", "subtitle", schedSummary(c) + period));
+          if (c.note) info.appendChild(h("div", "subtitle", "메모: " + c.note));
+          if (c.contract_change_needed) {
+            const warn = h("div", null, "정기일정 수정됨 · 계약서 변경 필요");
+            warn.style.color = "var(--contract)";
+            warn.style.fontSize = "12px";
+            warn.style.fontWeight = "800";
+            info.appendChild(warn);
+          }
+          row.appendChild(info);
+
+          if (state.unlocked) {
+            const btns = h("div", "btn-group");
+            const editBtn = h("button", "secondary-btn", "수정");
+            editBtn.type = "button";
+            editBtn.addEventListener("click", () => openEditChildModal(c));
+            const delBtn = h("button", "danger-btn", pendingDelete.childId === c.id ? "한 번 더 누르면 삭제" : "삭제");
+            delBtn.type = "button";
+            delBtn.addEventListener("click", () => onChildDeleteClick(c.id));
+            btns.append(editBtn, delBtn);
+            row.appendChild(btns);
+          }
+          wrap.appendChild(row);
+        });
+      }
+
+      function onChildDeleteClick(childId) {
+        if (pendingDelete.childId === childId) {
+          pendingDelete.childId = null;
+          deleteChild(childId);
+        } else {
+          pendingDelete.childId = childId;
+          renderRegisteredList();
+          setTimeout(() => {
+            if (pendingDelete.childId === childId) { pendingDelete.childId = null; renderRegisteredList(); }
+          }, 3000);
+        }
+      }
+
+      async function deleteChild(childId) {
+        if (!sb || !state.unlocked) return;
+        const { error } = await sb.from("children").delete().eq("id", childId);
+        if (error) { showToast("삭제에 실패했어요: " + error.message); return; }
+        await loadAll(true);
+        showToast("아동과 관련 일정 기록을 삭제했어요");
+      }
+
+      function renderAll() {
+        renderSync();
+        renderError();
+        renderRules();
+        renderContractAlerts();
+        renderSelectors();
+        renderCalendar();
+        renderOverview();
+        renderLog();
+        renderRegisteredList();
+      }
+
+      // ---------- 일정 변동/취소 모달 (관리자) ----------
+      function syncEventFormVisibility() {
+        const t = $("evType").value;
+        const isChange = t === "rescheduled" || t === "same_day_cancel";
+        $("evChangeFields").style.display = isChange ? "grid" : "none";
+        $("evRescheduleFields").style.display = t === "rescheduled" ? "grid" : "none";
+        updateReportStatusPreview();
+      }
+
+      function updateReportStatusPreview() {
+        if (!activeEventCtx) return;
+        const status = $("evType").value;
+        const box = $("evReportStatusBox");
+        if (status !== "rescheduled" && status !== "same_day_cancel") { box.style.display = "none"; return; }
+        box.style.display = "block";
+
+        const ov = $("evMissedOverride").value;
+        const existing = activeEventCtx.ev;
+        const newDate = $("evNewDate").value;
+        const newStart = $("evNewStart").value;
+        const deadlineMs = computeDeadlineMs(activeEventCtx.child, activeEventCtx.dateStr, newDate, newStart, status);
+        const refMs = (existing && existing.reported_at) ? new Date(existing.reported_at).getTime() : Date.now();
+        const missed = refMs > deadlineMs;
+
+        if (ov === "missed") {
+          box.className = "report-status-box late";
+          box.textContent = "⚠️ 관리자 지정: '보고누락'으로 표시됩니다.";
+        } else if (ov === "ok") {
+          box.className = "report-status-box ok";
+          box.textContent = "✅ 관리자 지정: '정상 보고'로 처리됩니다.";
+        } else {
+          box.className = "report-status-box " + (missed ? "late" : "ok");
+          box.textContent = missed
+            ? "⚠️ 보고누락: 사전 보고 마감(" + formatDateTime(deadlineMs) + ") 이후에 기록되어 '보고누락'으로 표시됩니다."
+            : "✅ 정상 보고: 기준 시간(" + formatDateTime(deadlineMs) + ") 이전 보고입니다.";
+        }
+      }
+
+      function openEventModal(child, dateStr, existingEv) {
+        activeEventCtx = { child: child, dateStr: dateStr, ev: existingEv || null };
+        evDeleteArmed = false;
+        $("eventModalTitle").textContent = child.name + " · " + dateStr;
+        $("eventModalSub").textContent = "놀세이버: " + child.teacher_name + " / 기본 시간: " + child.start_time + "~" + child.end_time;
+
+        const typeSel = $("evType");
+        const bySel = $("evBy");
+        const newDate = $("evNewDate");
+        const newStart = $("evNewStart");
+        const newEnd = $("evNewEnd");
+        const reason = $("evReason");
+        const ovSel = $("evMissedOverride");
+        const delBtn = $("evDeleteBtn");
+
+        if (existingEv) {
+          typeSel.value = existingEv.status;
+          bySel.value = existingEv.reason_owner || "nolsaver";
+          newDate.value = existingEv.new_date || "";
+          newStart.value = existingEv.new_time || child.start_time;
+          newEnd.value = existingEv.new_end_time || child.end_time;
+          reason.value = existingEv.reason_text || "";
+          ovSel.value = existingEv.late_override || "auto";
+          delBtn.style.display = "inline-block";
+          delBtn.textContent = "기록 삭제";
+        } else {
+          typeSel.value = "rescheduled";
+          bySel.value = "nolsaver";
+          newDate.value = "";
+          newStart.value = child.start_time;
+          newEnd.value = child.end_time;
+          reason.value = "";
+          ovSel.value = "auto";
+          delBtn.style.display = "none";
+        }
+
+        syncEventFormVisibility();
+        $("eventModal").classList.add("open");
+      }
+
+      function setSaving(v) {
+        saving = v;
+        const btn = $("evSaveBtn");
+        btn.disabled = v;
+        btn.textContent = v ? "저장 중…" : "저장";
+      }
+
+      async function saveEvent() {
+        if (!activeEventCtx || saving || !sb || !state.unlocked) return;
+        const child = activeEventCtx.child;
+        const dateStr = activeEventCtx.dateStr;
+        const existing = activeEventCtx.ev;
+        const status = $("evType").value;
+
+        if (status === "scheduled") {
+          if (existing) {
+            setSaving(true);
+            await deleteEventById(existing.id);
+            setSaving(false);
+          }
+          $("eventModal").classList.remove("open");
+          return;
+        }
+
+        const reasonOwner = $("evBy").value || "nolsaver";
+        const reasonText = $("evReason").value.trim();
+        const ov = $("evMissedOverride").value;
+
+        let newDate = null, newTime = null, newEnd = null;
+        if (status === "rescheduled") {
+          newDate = $("evNewDate").value || null;
+          newTime = $("evNewStart").value || child.start_time || null;
+          newEnd = $("evNewEnd").value || child.end_time || null;
+        }
+
+        const payload = {
+          status: status,
+          reason_owner: reasonOwner,
+          reason_text: reasonText,
+          new_date: newDate,
+          new_time: newTime,
+          new_end_time: newEnd,
+          late_override: ov === "auto" ? null : ov
+        };
+
+        setSaving(true);
+        let error = null;
+        try {
+          if (existing) {
+            const res = await sb.from("schedule_events").update(payload).eq("id", existing.id);
+            error = res.error;
+          } else {
+            const res = await sb.from("schedule_events").insert({
+              child_id: child.id,
+              event_date: dateStr,
+              created_by_role: "admin",
+              ...payload
+            });
+            error = res.error;
+            if (error && error.code === "23505") {
+              const res2 = await sb.from("schedule_events").update(payload).eq("child_id", child.id).eq("event_date", dateStr);
+              error = res2.error;
+            }
+          }
+        } catch (err) {
+          error = err;
+        }
+        setSaving(false);
+
+        if (error) {
+          showToast("저장에 실패했어요: " + (error.message || error));
+          return;
+        }
+        $("eventModal").classList.remove("open");
+        await loadAll(true);
+        showToast("달력에 반영했어요");
+      }
+
+      // ---------- 정기일정 등록·수정·삭제 ----------
+      function getSelectedDows(pickerId) {
+        return Array.from(document.querySelectorAll("#" + pickerId + " .dow-chip.selected")).map((b) => Number(b.dataset.dow));
+      }
+      function setSelectedDows(pickerId, dows) {
+        document.querySelectorAll("#" + pickerId + " .dow-chip").forEach((chip) => {
+          chip.classList.toggle("selected", (dows || []).includes(Number(chip.dataset.dow)));
+        });
+      }
+
+      document.querySelectorAll(".dow-picker .dow-chip").forEach((chip) => {
+        chip.addEventListener("click", () => chip.classList.toggle("selected"));
+      });
+
+      $("childForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!sb || !state.unlocked) return;
+        const teacher = val("regTeacher");
+        const name = val("regChild");
+        const weekdays = getSelectedDows("dowPicker");
+        const startTime = val("regStartTime");
+        const endTime = val("regEndTime");
+        const startDate = val("regStartDate") || null;
+        const endDate = val("regEndDate") || null;
+        const note = val("regNote");
+
+        if (!teacher || !name || weekdays.length === 0 || !startTime || !endTime) {
+          showToast("이름·요일·시간을 모두 입력해 주세요");
+          return;
+        }
+        if (endDate && startDate && endDate < startDate) {
+          showToast("적용 종료일이 시작일보다 빨라요");
+          return;
+        }
+
+        const { data, error } = await sb.from("children").insert({
+          name: name,
+          teacher_name: teacher,
+          weekday: weekdays,
+          start_time: startTime,
+          end_time: endTime,
+          start_date: startDate,
+          end_date: endDate,
+          note: note
+        }).select("*").single();
+
+        if (error) { showToast("등록에 실패했어요: " + error.message); return; }
+
+        $("regChild").value = "";
+        $("regNote").value = "";
+        if (data && data.id) selectedChildId = data.id;
+        await loadAll(true);
+        document.querySelector('.tab-btn[data-tab="calendar"]').click();
+        showToast("아동 일정이 등록되었어요");
+      });
+
+      function openEditChildModal(c) {
+        if (!state.unlocked) return;
+        editingChildId = c.id;
+        $("editTeacher").value = c.teacher_name || "";
+        $("editChildName").value = c.name || "";
+        $("editStartTime").value = c.start_time || "17:30";
+        $("editEndTime").value = c.end_time || "19:30";
+        $("editStartDate").value = c.start_date || "";
+        $("editEndDate").value = c.end_date || "";
+        $("editNote").value = c.note || "";
+        setSelectedDows("editDowPicker", c.weekday || []);
+        $("editChildModal").classList.add("open");
+      }
+
+      $("editChildCloseBtn").addEventListener("click", () => $("editChildModal").classList.remove("open"));
+
+      $("editChildSaveBtn").addEventListener("click", async () => {
+        if (!state.unlocked || !editingChildId || !sb) return;
+        const prev = state.children.find((c) => c.id === editingChildId);
+        if (!prev) return;
+
+        const teacher = val("editTeacher");
+        const name = val("editChildName");
+        const weekdays = getSelectedDows("editDowPicker");
+        const startTime = val("editStartTime");
+        const endTime = val("editEndTime");
+        const startDate = val("editStartDate") || null;
+        const endDate = val("editEndDate") || null;
+        const note = val("editNote");
+
+        if (!teacher || !name || weekdays.length === 0 || !startTime || !endTime) {
+          showToast("이름·요일·시간을 모두 입력해 주세요");
+          return;
+        }
+        if (endDate && startDate && endDate < startDate) {
+          showToast("적용 종료일이 시작일보다 빨라요");
+          return;
+        }
+
+        const prevSummary = schedSummary(prev);
+        const nextObj = { weekday: weekdays, start_time: startTime, end_time: endTime };
+        const nextSummary = schedSummary(nextObj);
+
+        const coreChanged = prevSummary !== nextSummary
+          || (prev.start_date || "") !== (startDate || "")
+          || (prev.end_date || "") !== (endDate || "")
+          || prev.name !== name
+          || prev.teacher_name !== teacher;
+
+        const updatePayload = {
+          name: name,
+          teacher_name: teacher,
+          weekday: weekdays,
+          start_time: startTime,
+          end_time: endTime,
+          start_date: startDate,
+          end_date: endDate,
+          note: note,
+          updated_at: new Date().toISOString()
+        };
+        if (coreChanged) {
+          updatePayload.contract_change_needed = true;
+          updatePayload.prev_schedule_summary = prevSummary;
+        }
+
+        const { error } = await sb.from("children").update(updatePayload).eq("id", editingChildId);
+        if (error) { showToast("수정에 실패했어요: " + error.message); return; }
+
+        if (coreChanged) {
+          const message = name + " (" + teacher + " 놀세이버): " + prevSummary + " → " + nextSummary + " (계약서 수정 필요)";
+          const existingAlert = state.alerts.find((a) => !a.resolved && a.child_id === editingChildId);
+          if (existingAlert) {
+            const r2 = await sb.from("alerts").update({ message: message }).eq("id", existingAlert.id);
+            if (r2.error) showToast("알림 갱신 실패: " + r2.error.message);
+          } else {
+            const r2 = await sb.from("alerts").insert({ child_id: editingChildId, message: message, resolved: false });
+            if (r2.error) showToast("알림 생성 실패: " + r2.error.message);
+          }
+        }
+
+        $("editChildModal").classList.remove("open");
+        await loadAll(true);
+        showToast(coreChanged ? "정기일정을 수정했어요 (계약서 변경 필요 표시됨)" : "저장했어요");
+      });
+
+      // ---------- 기준 설정 ----------
+      $("saveRulesBtn").addEventListener("click", async () => {
+        if (!sb || !state.unlocked) return;
+        const ml = Number(val("ruleMissedLimit")) || 5;
+        const mwStr = val("ruleMissedWarn");
+        const mw = mwStr === "" ? Math.max(ml - 1, 0) : Number(mwStr);
+        const nlStr = val("ruleNolsaverLimit");
+        const clStr = val("ruleChildLimit");
+        const nl = nlStr === "" ? null : Number(nlStr);
+        const cl = clStr === "" ? null : Number(clStr);
+        const memo = val("ruleMemo");
+        const ts = new Date().toISOString();
+
+        const rows = [
+          { key: "missed_limit", value: String(ml), updated_at: ts },
+          { key: "missed_warn", value: String(mw), updated_at: ts },
+          { key: "nolsaver_limit", value: nl ? String(nl) : null, updated_at: ts },
+          { key: "child_limit", value: cl ? String(cl) : null, updated_at: ts },
+          { key: "memo", value: memo, updated_at: ts }
+        ];
+        const { error } = await sb.from("settings").upsert(rows, { onConflict: "key" });
+        if (error) { showToast("저장에 실패했어요: " + error.message); return; }
+        await loadAll(true);
+        fillRuleForm();
+        showToast("계약 파기 기준을 저장했어요");
+      });
+
+      // ---------- 관리자 잠금 ----------
+      function showLockScreen() {
+        $("lockScreen").style.display = "flex";
+        $("appRoot").style.display = "none";
+        const desc = $("lockDesc");
+        const confirmWrap = $("lockConfirmWrap");
+        const btn = $("lockSubmitBtn");
+        const hint = $("lockHint");
+        $("lockPin").value = "";
+        $("lockPinConfirm").value = "";
+        hint.textContent = "";
+
+        if (state.pinSet === false) {
+          desc.textContent = "처음 사용하는 관리자 화면이에요. 나중에 관리자만 쓰는 비밀번호(PIN)를 4자리 이상으로 정해 주세요.";
+          confirmWrap.style.display = "flex";
+          btn.textContent = "비밀번호 설정하고 시작하기";
+          btn.disabled = false;
+        } else if (state.pinSet === true) {
+          desc.textContent = "관리자 비밀번호(PIN)를 입력해 주세요.";
+          confirmWrap.style.display = "none";
+          btn.textContent = "잠금 해제";
+          btn.disabled = false;
+        } else {
+          desc.textContent = "관리자 비밀번호 설정 여부를 확인하지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.";
+          confirmWrap.style.display = "none";
+          btn.textContent = "잠금 해제";
+          btn.disabled = false;
+        }
+        setTimeout(() => $("lockPin").focus(), 80);
+      }
+
+      async function submitLock() {
+        if (!sb) { showToast("연결을 확인할 수 없어요"); return; }
+        const pin = $("lockPin").value.trim();
+        const pin2 = $("lockPinConfirm").value.trim();
+        if (!pin) { showToast("비밀번호를 입력해 주세요"); return; }
+
+        if (state.pinSet === false) {
+          if (pin.length < 4) { showToast("비밀번호는 4자리 이상으로 정해 주세요"); return; }
+          if (pin !== pin2) { showToast("비밀번호 확인이 일치하지 않아요"); return; }
+          const btn = $("lockSubmitBtn");
+          btn.disabled = true;
+          const { data, error } = await sb.rpc("admin_set_pin", { p_old: "", p_new: pin });
+          btn.disabled = false;
+          if (error) { showToast("설정에 실패했어요: " + error.message); return; }
+          if (data !== true) { showToast("비밀번호를 설정하지 못했어요"); return; }
+          state.pinSet = true;
+          enterAdmin();
+          showToast("관리자 비밀번호를 설정했어요");
+        } else if (state.pinSet === true) {
+          const btn = $("lockSubmitBtn");
+          btn.disabled = true;
+          const { data, error } = await sb.rpc("admin_check_pin", { p_pin: pin });
+          btn.disabled = false;
+          if (error) { showToast("확인에 실패했어요: " + error.message); return; }
+          if (data !== true) { showToast("비밀번호가 맞지 않아요"); return; }
+          enterAdmin();
+        } else {
+          // 연결 상태 재확인
+          const { data, error } = await sb.rpc("admin_pin_is_set");
+          if (!error) {
+            state.pinSet = !!data;
+            showLockScreen();
+          } else {
+            showToast("연결을 확인할 수 없어요");
+          }
+        }
+      }
+
+      function enterAdmin() {
+        state.unlocked = true;
+        sessionStorage.setItem(ADMIN_SESSION_KEY, "1");
+        $("lockScreen").style.display = "none";
+        $("appRoot").style.display = "block";
+        renderAll();
+      }
+
+      function lockAdmin() {
+        state.unlocked = false;
+        sessionStorage.removeItem(ADMIN_SESSION_KEY);
+        $("lockScreen").style.display = "flex";
+        $("appRoot").style.display = "none";
+        showLockScreen();
+      }
+
+      $("lockSubmitBtn").addEventListener("click", submitLock);
+      $("lockPin").addEventListener("keydown", (e) => { if (e.key === "Enter") submitLock(); });
+      $("lockPinConfirm").addEventListener("keydown", (e) => { if (e.key === "Enter") submitLock(); });
+
+      $("lockBtn").addEventListener("click", lockAdmin);
+
+      $("changePinBtn").addEventListener("click", () => {
+        $("pinOld").value = "";
+        $("pinNew").value = "";
+        $("pinNewConfirm").value = "";
+        $("pinModal").classList.add("open");
+      });
+      $("pinCloseBtn").addEventListener("click", () => $("pinModal").classList.remove("open"));
+      $("pinSaveBtn").addEventListener("click", async () => {
+        if (!sb || !state.unlocked) return;
+        const oldPin = $("pinOld").value.trim();
+        const newPin = $("pinNew").value.trim();
+        const newPin2 = $("pinNewConfirm").value.trim();
+        if (!oldPin) { showToast("현재 비밀번호를 입력해 주세요"); return; }
+        if (newPin.length < 4) { showToast("새 비밀번호는 4자리 이상으로 정해 주세요"); return; }
+        if (newPin !== newPin2) { showToast("새 비밀번호 확인이 일치하지 않아요"); return; }
+        const { data, error } = await sb.rpc("admin_set_pin", { p_old: oldPin, p_new: newPin });
+        if (error) { showToast("변경에 실패했어요: " + error.message); return; }
+        if (data !== true) { showToast("현재 비밀번호가 맞지 않아요"); return; }
+        $("pinModal").classList.remove("open");
+        showToast("관리자 비밀번호를 변경했어요");
+      });
+
+      // ---------- 이벤트 연결 ----------
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-" + btn.dataset.tab));
+          if (btn.dataset.tab === "rules") fillRuleForm();
+        });
+      });
+
+      $("calTeacherFilter").addEventListener("change", () => {
+        selectedChildId = null;
+        renderAll();
+      });
+
+      $("prevMonthBtn").addEventListener("click", () => {
+        viewMonth--;
+        if (viewMonth < 1) { viewMonth = 12; viewYear--; }
+        renderCalendar();
+      });
+      $("nextMonthBtn").addEventListener("click", () => {
+        viewMonth++;
+        if (viewMonth > 12) { viewMonth = 1; viewYear++; }
+        renderCalendar();
+      });
+
+      $("evType").addEventListener("change", syncEventFormVisibility);
+      $("evNewDate").addEventListener("change", updateReportStatusPreview);
+      $("evNewStart").addEventListener("change", updateReportStatusPreview);
+      $("evMissedOverride").addEventListener("change", updateReportStatusPreview);
+
+      $("evCloseBtn").addEventListener("click", () => $("eventModal").classList.remove("open"));
+      $("evSaveBtn").addEventListener("click", saveEvent);
+      $("eventModal").addEventListener("click", (e) => {
+        if (e.target && e.target.id === "eventModal") $("eventModal").classList.remove("open");
+      });
+      $("editChildModal").addEventListener("click", (e) => {
+        if (e.target && e.target.id === "editChildModal") $("editChildModal").classList.remove("open");
+      });
+      $("pinModal").addEventListener("click", (e) => {
+        if (e.target && e.target.id === "pinModal") $("pinModal").classList.remove("open");
+      });
+
+      $("evDeleteBtn").addEventListener("click", async () => {
+        if (!activeEventCtx || !activeEventCtx.ev || !state.unlocked) return;
+        const btn = $("evDeleteBtn");
+        if (!evDeleteArmed) {
+          evDeleteArmed = true;
+          btn.textContent = "한 번 더 누르면 삭제";
+          return;
+        }
+        evDeleteArmed = false;
+        const evId = activeEventCtx.ev.id;
+        $("eventModal").classList.remove("open");
+        await deleteEventById(evId);
+      });
+
+      $("retryBtn").addEventListener("click", () => loadAll(false));
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") loadAll(true);
+      });
+
+      setInterval(() => {
+        if (document.visibilityState === "visible") loadAll(true);
+      }, POLL_MS);
+
+      // 시작
+      (async function start() {
+        if (!sb) {
+          state.pinSet = null;
+          state.loading = false;
+          state.error = "DB 연결 설정을 불러오지 못했어요.";
+          showLockScreen();
+          return;
+        }
+        try {
+          const { data, error } = await sb.rpc("admin_pin_is_set");
+          if (error) throw error;
+          state.pinSet = !!data;
+        } catch (err) {
+          state.pinSet = null;
+        }
+        renderRules();
+        if (sessionStorage.getItem(ADMIN_SESSION_KEY) === "1") {
+          enterAdmin();
+        } else {
+          showLockScreen();
+        }
+        loadAll(false);
+        subscribeRealtime();
+      })();
+    })();
+  </script>
+</body>
+</html>
