@@ -1187,6 +1187,8 @@
       const TARGET_SESSIONS = 40;
       const TARGET_HOURS = 80;
       const MAX_SEARCH_DAYS = 500; // 시작일부터 최대 500일(약 2년) 안에서 40회기를 찾는다
+      const LIMIT_YEAR = 2027; // 40회기 종료일 상한 연도(시작 연도와 무관하게 고정)
+      const YEAR_END_LIMIT = "2027-12-31"; // 40회기 종료일이 이 날짜를 넘으면 경고
 
       function nsPad(n) { return String(n).padStart(2, "0"); }
       function nsKstTodayStr(nowMs) {
@@ -1397,11 +1399,10 @@
         });
         const completedHours = Math.round((completedMinutes / 60) * 100) / 100;
         const endDate = active.length ? active[active.length - 1].date : null;
-        const startYear = Number(String(startDate).slice(0, 4));
         let overflowYear = null, overflowWarning = "";
-        if (endDate && Number(String(endDate).slice(0, 4)) > startYear) {
-          overflowYear = startYear;
-          overflowWarning = "※ 40회기 종료일이 " + startYear + "년 12월 31일을 넘어가요";
+        if (endDate && endDate > YEAR_END_LIMIT) {
+          overflowYear = LIMIT_YEAR;
+          overflowWarning = "※ 40회기 종료일이 " + LIMIT_YEAR + "년 12월 31일을 넘어가요";
         }
 
         base.ok = true;
