@@ -27,6 +27,9 @@
       --contract-border: #ef4444;
       --ok: #15803d;
       --ok-soft: #dcfce7;
+      --extra: #047857;
+      --extra-soft: #d1fae5;
+      --extra-border: #10b981;
       --shadow: 0 2px 10px rgba(22, 32, 46, 0.05);
       --radius: 14px;
     }
@@ -54,6 +57,9 @@
         --contract-border: #ef4444;
         --ok: #4ade80;
         --ok-soft: rgba(74, 222, 128, 0.14);
+        --extra: #34d399;
+        --extra-soft: rgba(16, 185, 129, 0.16);
+        --extra-border: #34d399;
         --shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
       }
     }
@@ -340,6 +346,7 @@
     .dot.mov { background: var(--moved); }
     .dot.late { background: var(--contract-border); }
     .dot.sameday { background: var(--nolsaver-border); }
+    .dot.extra { background: var(--extra); }
 
     .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 
@@ -366,6 +373,7 @@
     .cal-cell.is-child { background: var(--child-soft); border-color: var(--child-border); }
     .cal-cell.is-moved-target { background: var(--moved-soft); border-color: var(--moved); }
     .cal-cell.is-sameday { border: 1.5px dashed var(--nolsaver-border); }
+    .cal-cell.is-extra { background: var(--extra-soft); border-color: var(--extra-border); }
 
     .cal-day-num {
       font-family: "JetBrains Mono", "Pretendard", monospace;
@@ -394,6 +402,8 @@
     .cal-pill.moved { color: var(--moved); }
     .cal-pill.late { background: var(--contract-border); color: #ffffff; text-align: center; }
     .cal-pill.sameday { background: var(--nolsaver-soft); color: var(--nolsaver); border: 1px solid var(--nolsaver-border); font-weight: 800; }
+    .cal-pill.extra { background: var(--surface); color: var(--extra); border: 1px solid var(--extra-border); font-weight: 800; text-align: center; }
+    .cal-pill.extra-note { color: var(--extra); font-weight: 700; }
 
     .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 
@@ -777,11 +787,12 @@
           <span class="legend-item"><span class="dot chi"></span>아동 사유</span>
           <span class="legend-item"><span class="dot mov"></span>변경된 보강일</span>
           <span class="legend-item"><span class="dot sameday"></span>당일 변동·취소</span>
+          <span class="legend-item"><span class="dot extra"></span>추가 일정</span>
           <span class="legend-item"><span class="dot late"></span>보고누락</span>
         </div>
 
         <div id="calendarWrap"></div>
-        <p class="hint-text">날짜를 누르면 사전·당일 일정 변동 및 취소 입력·수정, 보고누락 수동 조정, 기록 삭제를 할 수 있어요. 공유자가 등록한 기록도 여기서 수정·삭제해요.</p>
+        <p class="hint-text">날짜를 누르면 사전·당일 일정 변동·취소나 추가 일정(새 회기) 입력·수정, 보고누락 수동 조정, 기록 삭제를 할 수 있어요. 빈 날짜를 누르면 추가 일정이 기본으로 선택돼요. 공유자가 등록한 기록도 여기서 수정·삭제해요.</p>
       </div>
     </section>
 
@@ -825,7 +836,7 @@
     <!-- 3. 변동 내역 -->
     <section class="panel" id="panel-log">
       <div class="card-box">
-        <h2>📝 사전·당일 일정 변동 및 취소 기록</h2>
+        <h2>📝 사전·당일 일정 변동·취소 · 추가 일정 기록</h2>
         <div id="logWrap"></div>
       </div>
     </section>
@@ -926,10 +937,29 @@
           <button type="button" class="primary-btn" id="saveRulesBtn">기준 저장</button>
         </div>
       </div>
+
+      <div class="card-box">
+        <h2>🔑 놀세이버 PIN 초기화</h2>
+        <p class="subtitle" style="margin-bottom:12px;">놀세이버가 본인 PIN을 잊어버렸을 때 여기서 초기화하면, 선생님이 공유자 화면에서 다음 로그인 때 새 PIN(4자리 이상)을 다시 설정할 수 있어요.</p>
+        <div class="form-grid">
+          <div class="form-row-2">
+            <label class="field">
+              놀세이버 이름
+              <input type="text" id="resetTeacherName" list="resetTeacherList" placeholder="놀세이버 이름 선택 또는 입력" autocomplete="off" />
+              <datalist id="resetTeacherList"></datalist>
+            </label>
+            <label class="field">
+              관리자 비밀번호 (확인용)
+              <input type="password" id="resetAdminPin" inputmode="numeric" autocomplete="off" placeholder="관리자 PIN 입력" />
+            </label>
+          </div>
+          <button type="button" class="primary-btn" id="resetTeacherPinBtn">놀세이버 PIN 초기화</button>
+        </div>
+      </div>
     </section>
   </div>
 
-  <!-- 날짜 클릭: 변동 / 취소 입력·수정 (관리자) -->
+  <!-- 날짜 클릭: 추가 일정 / 변동 · 취소 입력·수정 (관리자) -->
   <div class="modal-backdrop" id="eventModal" role="dialog" aria-modal="true">
     <div class="modal">
       <h3 id="eventModalTitle">일정 상태 · 변동 기록</h3>
@@ -939,11 +969,30 @@
         <label class="field">
           구분
           <select id="evType">
+            <option value="extra">추가 일정 (새 회기)</option>
             <option value="rescheduled">사전 일정 변동 및 취소</option>
             <option value="same_day_cancel">당일 일정 변동 및 취소</option>
             <option value="scheduled">기록 지우기 (정상 일정으로 되돌리기)</option>
           </select>
         </label>
+
+        <div id="evExtraFields" class="form-grid">
+          <p class="hint-text" style="margin:0;">정기 수업이 없는 빈 날짜에 새 회기를 추가해요. 추가 일정은 40회기 계산에 1회기로 포함되고, 보고누락·변동 카운트에는 집계되지 않아요.</p>
+          <div class="form-row-2">
+            <label class="field">
+              시작 시간
+              <input type="time" id="evExtraStart" />
+            </label>
+            <label class="field">
+              종료 시간
+              <input type="time" id="evExtraEnd" />
+            </label>
+          </div>
+          <label class="field">
+            메모 (선택)
+            <textarea id="evExtraMemo" rows="2" placeholder="예: 보강 회기, 추가 수업 등"></textarea>
+          </label>
+        </div>
 
         <div id="evChangeFields" class="form-grid">
           <label class="field">
@@ -985,9 +1034,9 @@
               <option value="missed">보고누락으로 처리</option>
             </select>
           </label>
-
-          <div id="evReportStatusBox" class="report-status-box"></div>
         </div>
+
+        <div id="evReportStatusBox" class="report-status-box"></div>
       </div>
 
       <div class="modal-actions">
@@ -1095,8 +1144,8 @@
       const SUPABASE_URL = "https://uawnmverfqqwbncuofta.supabase.co";
       const SUPABASE_KEY = "sb_publishable_DrPdFtGKJljLc8qphop5bA_FmK-ixDy";
       const DOW_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
-      const STATUS_LABEL = { rescheduled: "사전 일정 변동 및 취소", same_day_cancel: "당일 일정 변동 및 취소" };
-      const STATUS_SHORT = { rescheduled: "사전 변동·취소", same_day_cancel: "당일 변동·취소" };
+      const STATUS_LABEL = { rescheduled: "사전 일정 변동 및 취소", same_day_cancel: "당일 일정 변동 및 취소", extra: "추가 일정 (새 회기)" };
+      const STATUS_SHORT = { rescheduled: "사전 변동·취소", same_day_cancel: "당일 변동·취소", extra: "추가 일정" };
       const OWNER_LABEL = { nolsaver: "놀세이버 사유", child: "아동 사유" };
       const OWNER_SHORT = { nolsaver: "교사", child: "아동" };
       const ADMIN_SESSION_KEY = "ns_admin_unlocked";
@@ -1196,8 +1245,12 @@
         return Date.UTC(p[0], p[1] - 1, p[2], (t[0] || 0) - 9, t[1] || 0, 0, 0);
       }
       // 변동·취소 상태 (사전 일정 변동 및 취소 = rescheduled, 당일 일정 변동 및 취소 = same_day_cancel)
+      // 추가 일정(새 회기) = 'extra': 변동·취소 카운트에는 들어가지 않고 유효 회기 1회로만 반영한다.
       function nsIsChangeStatus(status) {
         return status === "rescheduled" || status === "same_day_cancel";
+      }
+      function nsIsExtraStatus(status) {
+        return status === "extra";
       }
       // 변동·취소 건수 요약 문구 (예: "사전 변동·취소 1건 · 당일 변동·취소 2건 / 일정 변경 1건 · 취소 2건")
       function nsEventCountText(sum) {
@@ -1213,6 +1266,8 @@
       // - 사전 일정 변동 및 취소(rescheduled) · 당일 일정 변동 및 취소(same_day_cancel) 두 상태 모두 같은 규칙:
       //   · new_date가 있으면 그 날짜 회기(new_time~new_end_time, 시간 미입력 시 정기 시간·정기 시간 길이 유지)로 이동한 1회기
       //   · new_date가 비어 있으면 그 날 회기를 제외(취소, 0회기·0시간) → 뒤 회기가 1회씩 밀려 40회기 종료일이 뒤로 밀림
+      // - 추가 일정(extra): event_date·new_time~new_end_time(미입력 시 정기 시작~정기 종료)으로 유효 회기 1회를 더한다.
+      //   변동·취소 카운트(사전/당일/변경/취소)에는 넣지 않고, 날짜순 정렬 후 40회기 계산에만 포함한다.
       // - 날짜순 정렬 후 40번째 회기의 날짜가 예상 종료일
       function nsCalcSchedule(child, events, nowMs, fallbackToday) {
         const c = child || {};
@@ -1229,15 +1284,17 @@
           endDate: null, sessions: [], byDate: {}, byOrigDate: {},
           totalSessions: TARGET_SESSIONS, totalHours: TARGET_HOURS,
           completedSessions: 0, completedHours: 0, remainingSessions: TARGET_SESSIONS, remainingHours: TARGET_HOURS,
-          plannedSessions: 0, preCount: 0, sameDayCount: 0, movedCount: 0, cancelCount: 0, rescheduleCount: 0,
+          plannedSessions: 0, preCount: 0, sameDayCount: 0, movedCount: 0, cancelCount: 0, rescheduleCount: 0, extraCount: 0,
           incomplete: false, overflowYear: null, overflowWarning: ""
         };
         if (!startDate || !nsParseDate(startDate)) { base.reason = "시작일 없음"; return base; }
         if (weekdays.length === 0) { base.reason = "정기 요일 없음"; return base; }
 
         const evByDate = {};
+        const extraByDate = {};
         (events || []).forEach((e) => {
           if (!e || !e.event_date) return;
+          if (nsIsExtraStatus(e.status)) { extraByDate[e.event_date] = e; return; }
           if (!nsIsChangeStatus(e.status)) return;
           evByDate[e.event_date] = e;
         });
@@ -1245,6 +1302,11 @@
         function timesForMove(ev) {
           const st = ev.new_time || baseStart;
           const en = ev.new_end_time || nsMinutesToTime(nsTimeToMinutes(st) + baseDur);
+          return { start: st, end: en, minutes: nsDurationMinutes(st, en) };
+        }
+        function timesForExtra(ev) {
+          const st = ev.new_time || baseStart;
+          const en = ev.new_end_time || baseEnd;
           return { start: st, end: en, minutes: nsDurationMinutes(st, en) };
         }
 
@@ -1290,6 +1352,17 @@
           });
         });
 
+        // 추가 일정(extra)은 해당 event_date에 유효 회기 1회로 더한다 (정기 요일 여부와 무관).
+        Object.keys(extraByDate).forEach((d) => {
+          const ev = extraByDate[d];
+          const t = timesForExtra(ev);
+          sessions.push({
+            date: d, start: t.start, end: t.end, minutes: t.minutes,
+            endMs: nsSessionEndMs(d, t.end),
+            origDate: d, moved: false, regular: false, extra: true, isExtra: true, eventId: ev.id || null
+          });
+        });
+
         sessions.sort((a, b) =>
           String(a.date).localeCompare(String(b.date))
           || (nsTimeToMinutes(a.start) - nsTimeToMinutes(b.start))
@@ -1305,6 +1378,8 @@
           if (ev.new_date) movedCount++; // 변경 날짜가 있으면 회기 1개로 반영(이동)
           else if (handledDates[d]) cancelCount++; // 변경 날짜가 없으면 그 날 회기 취소
         });
+        // 추가 일정(extra)은 변동·취소 카운트에서 제외하고 건수만 따로 센다
+        const extraCount = Object.keys(extraByDate).length;
 
         const byDate = {}, byOrigDate = {};
         active.forEach((s) => {
@@ -1344,6 +1419,7 @@
         base.movedCount = movedCount;
         base.cancelCount = cancelCount;
         base.rescheduleCount = preCount;
+        base.extraCount = extraCount;
         base.incomplete = sessions.length < TARGET_SESSIONS;
         base.overflowYear = overflowYear;
         base.overflowWarning = overflowWarning;
@@ -1713,7 +1789,8 @@
         end.appendChild(document.createTextNode("예상 종료일"));
         end.appendChild(h("strong", null, sum.endDate || "—"));
         const countText = nsEventCountText(sum);
-        end.appendChild(h("span", "pc-note", "※ 사전·당일 변동·취소 반영 자동 계산" + (countText ? " (" + countText + ")" : "")));
+        const extraNote = sum.extraCount > 0 ? " · 추가 일정 " + sum.extraCount + "건 포함" : "";
+        end.appendChild(h("span", "pc-note", "※ 사전·당일 변동·취소 반영 자동 계산" + (countText ? " (" + countText + ")" : "") + extraNote));
         box.appendChild(end);
 
         if (sum.startWasMissing) {
@@ -1779,28 +1856,38 @@
           }
           cell.appendChild(dayHead);
 
+          const isExtraEv = ev && ev.status === "extra";
           const isChangeEv = ev && (ev.status === "rescheduled" || ev.status === "same_day_cancel");
           if (ev) {
-            const ownerCls = ev.reason_owner === "child" ? "child" : "nolsaver";
-            const isSameDay = ev.status === "same_day_cancel";
-            if (isSameDay) cell.classList.add("is-sameday");
-            cell.classList.add(ev.reason_owner === "child" ? "is-child" : "is-nolsaver");
-            cell.appendChild(h("div", "cal-pill " + ownerCls + (isSameDay ? " sameday" : ""),
-              "[" + OWNER_SHORT[ev.reason_owner || "nolsaver"] + "] " + (STATUS_SHORT[ev.status] || ev.status)));
-            if (isChangeEv) {
-              const movedOut = origSessions.find((s) => s.date !== dateStr);
-              if (movedOut) {
-                cell.appendChild(h("div", "cal-pill " + ownerCls,
-                  movedOut.no + "회 → " + movedOut.date.slice(5) + " " + movedOut.start));
-              } else {
-                const sameDay = origSessions.find((s) => s.date === dateStr);
-                if (sameDay) cell.appendChild(h("div", "cal-pill " + ownerCls, sameDay.start + "~" + sameDay.end));
+            if (isExtraEv) {
+              const exStart = ev.new_time || child.start_time;
+              const exEnd = ev.new_end_time || child.end_time;
+              cell.classList.add("is-extra");
+              cell.appendChild(h("div", "cal-pill extra", "+추가 " + exStart + "~" + exEnd));
+              if (ev.reason_text) cell.appendChild(h("div", "cal-pill extra-note", ev.reason_text));
+            } else {
+              const ownerCls = ev.reason_owner === "child" ? "child" : "nolsaver";
+              const isSameDay = ev.status === "same_day_cancel";
+              if (isSameDay) cell.classList.add("is-sameday");
+              cell.classList.add(ev.reason_owner === "child" ? "is-child" : "is-nolsaver");
+              cell.appendChild(h("div", "cal-pill " + ownerCls + (isSameDay ? " sameday" : ""),
+                "[" + OWNER_SHORT[ev.reason_owner || "nolsaver"] + "] " + (STATUS_SHORT[ev.status] || ev.status)));
+              if (isChangeEv) {
+                const movedOut = origSessions.find((s) => s.date !== dateStr);
+                if (movedOut) {
+                  cell.appendChild(h("div", "cal-pill " + ownerCls,
+                    movedOut.no + "회 → " + movedOut.date.slice(5) + " " + movedOut.start));
+                } else {
+                  const sameDay = origSessions.find((s) => s.date === dateStr);
+                  if (sameDay) cell.appendChild(h("div", "cal-pill " + ownerCls, sameDay.start + "~" + sameDay.end));
+                }
               }
+              if (ev.is_late_report) cell.appendChild(h("div", "cal-pill late", "보고누락"));
             }
-            if (ev.is_late_report) cell.appendChild(h("div", "cal-pill late", "보고누락"));
           }
 
           daySessions.forEach((s) => {
+            if (isExtraEv && s.isExtra) return; // 추가 일정은 위의 '+추가' 표시로 갈음
             if (isChangeEv && s.origDate === dateStr && s.date === dateStr) return;
             const isMovedIn = s.moved || !s.regular;
             if (isMovedIn) {
@@ -1960,7 +2047,7 @@
           tbl.appendChild(tb);
           scroll.appendChild(tbl);
           tWrap.appendChild(scroll);
-          tWrap.appendChild(h("p", "hint-text", "교사사유 = 사전 + 당일 합계(놀세이버 사유). 보고누락은 보고 마감 이후에 기록된 변동·취소 건수예요."));
+          tWrap.appendChild(h("p", "hint-text", "교사사유 = 사전 + 당일 합계(놀세이버 사유). 보고누락은 보고 마감 이후에 기록된 변동·취소 건수예요. 추가 일정은 카운트에서 제외돼요."));
         }
 
         const cMap = {};
@@ -2016,7 +2103,7 @@
           tbl.appendChild(tb);
           scroll.appendChild(tbl);
           cWrap.appendChild(scroll);
-          cWrap.appendChild(h("p", "hint-text", "아동사유 = 사전 + 당일 합계(아동 사유)"));
+          cWrap.appendChild(h("p", "hint-text", "아동사유 = 사전 + 당일 합계(아동 사유) · 추가 일정은 카운트에서 제외돼요"));
         }
       }
 
@@ -2027,12 +2114,12 @@
         state.children.forEach((c) => { childById[c.id] = c; });
 
         const changeEvents = state.events
-          .filter((e) => e.status === "rescheduled" || e.status === "same_day_cancel")
+          .filter((e) => e.status === "rescheduled" || e.status === "same_day_cancel" || e.status === "extra")
           .slice()
           .sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)) || String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
 
         if (changeEvents.length === 0) {
-          wrap.appendChild(h("p", "subtitle", "아직 기록된 사전·당일 일정 변동 및 취소가 없습니다."));
+          wrap.appendChild(h("p", "subtitle", "아직 기록된 사전·당일 일정 변동·취소나 추가 일정이 없습니다."));
           return;
         }
 
@@ -2041,24 +2128,35 @@
           const row = h("div", "log-item");
           const main = h("div", "log-main");
 
-          const top = h("div", "log-top");
-          top.appendChild(h("span", null,
-            e.event_date + " · " + (c ? c.name + " (" + c.teacher_name + ")" : "삭제된 아동")
-            + " · [" + OWNER_LABEL[e.reason_owner] + " " + STATUS_LABEL[e.status] + "]"));
-          if (e.is_late_report) top.appendChild(h("span", "status-chip status-contract", "보고누락"));
-          main.appendChild(top);
-
-          const lines = [];
-          if (e.new_date) {
-            let mt = "변경일: " + e.new_date;
-            if (e.new_time) mt += " " + e.new_time + "~" + (e.new_end_time || "");
-            lines.push(mt);
+          if (e.status === "extra") {
+            const exStart = e.new_time || (c ? c.start_time : "");
+            const exEnd = e.new_end_time || (c ? c.end_time : "");
+            const top = h("div", "log-top");
+            top.appendChild(h("span", null,
+              "[추가 일정] " + e.event_date + " " + exStart + "~" + exEnd + (e.reason_text ? " (" + e.reason_text + ")" : "")));
+            main.appendChild(top);
+            main.appendChild(h("div", "log-sub",
+              (c ? c.name + " (" + c.teacher_name + ")" : "삭제된 아동") + " / 기록 시각: " + formatIso(e.reported_at)));
           } else {
-            lines.push("변경일 없음 (취소)");
+            const top = h("div", "log-top");
+            top.appendChild(h("span", null,
+              e.event_date + " · " + (c ? c.name + " (" + c.teacher_name + ")" : "삭제된 아동")
+              + " · [" + OWNER_LABEL[e.reason_owner] + " " + STATUS_LABEL[e.status] + "]"));
+            if (e.is_late_report) top.appendChild(h("span", "status-chip status-contract", "보고누락"));
+            main.appendChild(top);
+
+            const lines = [];
+            if (e.new_date) {
+              let mt = "변경일: " + e.new_date;
+              if (e.new_time) mt += " " + e.new_time + "~" + (e.new_end_time || "");
+              lines.push(mt);
+            } else {
+              lines.push("변경일 없음 (취소)");
+            }
+            if (e.reason_text) lines.push("사유: " + e.reason_text);
+            lines.push("보고 시각: " + formatIso(e.reported_at));
+            main.appendChild(h("div", "log-sub", lines.join(" / ")));
           }
-          if (e.reason_text) lines.push("사유: " + e.reason_text);
-          lines.push("보고 시각: " + formatIso(e.reported_at));
-          main.appendChild(h("div", "log-sub", lines.join(" / ")));
           row.appendChild(main);
 
           if (state.unlocked) {
@@ -2184,6 +2282,20 @@
         showToast("아동과 관련 일정 기록을 삭제했어요");
       }
 
+      function renderTeacherResetOptions() {
+        const dl = $("resetTeacherList");
+        if (!dl) return;
+        dl.textContent = "";
+        const teachers = Array.from(new Set(state.children.map((c) => String(c.teacher_name || "").trim())))
+          .filter(Boolean)
+          .sort((a, b) => a.localeCompare(b, "ko"));
+        teachers.forEach((t) => {
+          const o = document.createElement("option");
+          o.value = t;
+          dl.appendChild(o);
+        });
+      }
+
       function renderAll() {
         renderSync();
         renderError();
@@ -2195,14 +2307,17 @@
         renderOverview();
         renderLog();
         renderRegisteredList();
+        renderTeacherResetOptions();
       }
 
-      // ---------- 일정 변동/취소 모달 (관리자) ----------
+      // ---------- 일정 변동/취소 · 추가 일정 모달 (관리자) ----------
       function syncEventFormVisibility() {
         const t = $("evType").value;
         const isChange = t === "rescheduled" || t === "same_day_cancel";
+        const isExtra = t === "extra";
         $("evChangeFields").style.display = isChange ? "grid" : "none";
         $("evRescheduleFields").style.display = isChange ? "grid" : "none";
+        $("evExtraFields").style.display = isExtra ? "grid" : "none";
         updateReportStatusPreview();
       }
 
@@ -2210,6 +2325,12 @@
         if (!activeEventCtx) return;
         const status = $("evType").value;
         const box = $("evReportStatusBox");
+        if (status === "extra") {
+          box.style.display = "block";
+          box.className = "report-status-box ok";
+          box.textContent = "✅ 추가 일정은 보고누락으로 집계되지 않아요 (40회기 계산에는 1회기로 포함).";
+          return;
+        }
         if (status !== "rescheduled" && status !== "same_day_cancel") { box.style.display = "none"; return; }
         box.style.display = "block";
 
@@ -2249,6 +2370,9 @@
         const reason = $("evReason");
         const ovSel = $("evMissedOverride");
         const delBtn = $("evDeleteBtn");
+        const exStart = $("evExtraStart");
+        const exEnd = $("evExtraEnd");
+        const exMemo = $("evExtraMemo");
 
         if (existingEv) {
           typeSel.value = existingEv.status;
@@ -2257,16 +2381,24 @@
           newStart.value = existingEv.new_time || child.start_time;
           newEnd.value = existingEv.new_end_time || child.end_time;
           reason.value = existingEv.reason_text || "";
+          exStart.value = existingEv.new_time || child.start_time;
+          exEnd.value = existingEv.new_end_time || child.end_time;
+          exMemo.value = existingEv.reason_text || "";
           ovSel.value = existingEv.late_override || "auto";
           delBtn.style.display = "inline-block";
           delBtn.textContent = "기록 삭제";
         } else {
-          typeSel.value = "rescheduled";
+          const pd = nsParseDate(dateStr);
+          const isRegularDay = !!(pd && (child.weekday || []).map(Number).includes(pd.getUTCDay()));
+          typeSel.value = isRegularDay ? "rescheduled" : "extra";
           bySel.value = "nolsaver";
           newDate.value = "";
           newStart.value = child.start_time;
           newEnd.value = child.end_time;
           reason.value = "";
+          exStart.value = child.start_time;
+          exEnd.value = child.end_time;
+          exMemo.value = "";
           ovSel.value = "auto";
           delBtn.style.display = "none";
         }
@@ -2299,12 +2431,20 @@
           return;
         }
 
-        const reasonOwner = $("evBy").value || "nolsaver";
-        const reasonText = $("evReason").value.trim();
+        let reasonOwner = $("evBy").value || "nolsaver";
+        let reasonText = $("evReason").value.trim();
         const ov = $("evMissedOverride").value;
 
         let newDate = null, newTime = null, newEnd = null;
-        if (status === "rescheduled" || status === "same_day_cancel") {
+        let lateOverride = ov === "auto" ? null : ov;
+        if (status === "extra") {
+          reasonOwner = "nolsaver";
+          reasonText = $("evExtraMemo").value.trim();
+          newDate = null;
+          newTime = $("evExtraStart").value || child.start_time || null;
+          newEnd = $("evExtraEnd").value || child.end_time || null;
+          lateOverride = null;
+        } else if (status === "rescheduled" || status === "same_day_cancel") {
           newDate = $("evNewDate").value || null;
           if (newDate) {
             newTime = $("evNewStart").value || child.start_time || null;
@@ -2319,7 +2459,7 @@
           new_date: newDate,
           new_time: newTime,
           new_end_time: newEnd,
-          late_override: ov === "auto" ? null : ov
+          late_override: lateOverride
         };
 
         setSaving(true);
@@ -2601,6 +2741,34 @@
         await loadAll(true);
         fillRuleForm();
         showToast("계약 파기 기준을 저장했어요");
+      });
+
+      // ---------- 놀세이버 PIN 초기화 ----------
+      $("resetTeacherPinBtn").addEventListener("click", async () => {
+        if (!sb || !state.unlocked) return;
+        const name = val("resetTeacherName");
+        const adminPin = $("resetAdminPin").value.trim();
+        if (!name) { showToast("놀세이버 이름을 선택하거나 입력해 주세요"); return; }
+        if (!adminPin) { showToast("관리자 비밀번호를 입력해 주세요"); return; }
+        const btn = $("resetTeacherPinBtn");
+        btn.disabled = true;
+        let checkOk = false, checkErr = null;
+        try {
+          const r1 = await sb.rpc("admin_check_pin", { p_pin: adminPin });
+          checkOk = r1.data === true; checkErr = r1.error;
+        } catch (err) { checkErr = err; }
+        if (checkErr) { btn.disabled = false; showToast("확인에 실패했어요: " + (checkErr.message || checkErr)); return; }
+        if (!checkOk) { btn.disabled = false; showToast("관리자 비밀번호가 맞지 않아요"); return; }
+        let resetOk = false, resetErr = null;
+        try {
+          const r2 = await sb.rpc("admin_reset_teacher_pin", { p_admin_pin: adminPin, p_name: name });
+          resetOk = r2.data === true; resetErr = r2.error;
+        } catch (err) { resetErr = err; }
+        btn.disabled = false;
+        if (resetErr) { showToast("초기화에 실패했어요: " + (resetErr.message || resetErr)); return; }
+        if (!resetOk) { showToast("초기화하지 못했어요"); return; }
+        $("resetAdminPin").value = "";
+        showToast(name + "님 PIN을 초기화했어요. 공유자 화면에서 다음 로그인 때 새 PIN을 설정할 수 있어요");
       });
 
       // ---------- 관리자 잠금 ----------

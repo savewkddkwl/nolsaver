@@ -20,12 +20,14 @@ create table if not exists public.children (
   updated_at timestamptz not null default now()
 );
 
--- 2. 날짜별 변동/취소 기록 ------------------------------------
+-- 2. 날짜별 변동/취소/추가 일정 기록 ----------------------------
+-- status: 'rescheduled' = 사전 일정 변동 및 취소, 'same_day_cancel' = 당일 일정 변동 및 취소,
+--         'extra' = 추가 일정 (새 회기) — report/late 판정과 변동 카운트에서 제외
 create table if not exists public.schedule_events (
   id uuid primary key default gen_random_uuid(),
   child_id uuid not null references public.children(id) on delete cascade,
   event_date date not null,
-  status text not null check (status in ('rescheduled', 'same_day_cancel')),
+  status text not null check (status in ('rescheduled', 'same_day_cancel', 'extra')),
   reason_owner text not null check (reason_owner in ('nolsaver', 'child')),
   reason_text text not null default '',
   new_date date,
@@ -40,12 +42,19 @@ create table if not exists public.schedule_events (
   constraint schedule_events_child_date_key unique (child_id, event_date)
 );
 
+-- 기존 DB용 마이그레이션: status CHECK 제약에 'extra' 추가 (여러 번 실행해도 안전)
+alter table public.schedule_events drop constraint if exists schedule_events_status_check;
+alter table public.schedule_events add constraint schedule_events_status_check
+  check (status in ('rescheduled', 'same_day_cancel', 'extra'));
+
 -- 보고누락 자동 판정 트리거
 -- 규칙: 상태(rescheduled=사전 일정 변동 및 취소 / same_day_cancel=당일 일정 변동 및 취소)와 무관하게
 --       new_date가 있으면 원래 일정과 변경 일정 중 '더 빠른 날짜'의 수업 시작 시간 이전에 보고해야 하며,
 --       그 시각이 지난 뒤에 기록하면 보고누락(is_late_report = true).
 --       new_date가 비어 있으면(그냥 취소) 원래 일정의 수업 시작 시간이 기준.
 --       late_override = 'ok' → 정상 보고 처리, 'missed' → 보고누락 처리 (관리자 수동 조정)
+--       'extra'(추가 일정·새 회기)는 보고누락 판정 대상이 아니므로 is_late_report = false
+--       (단, 관리자가 late_override = 'missed'로 지정한 경우만 true).
 create or replace function public.schedule_events_before_write()
 returns trigger
 language plpgsql
@@ -67,20 +76,28 @@ begin
   v_start := coalesce(nullif(v_child.start_time, ''), '00:00');
   v_orig_ts := ((new.event_date + v_start::time)::timestamp at time zone 'Asia/Seoul');
 
-  if new.new_date is not null then
-    v_new_start := coalesce(nullif(new.new_time, ''), v_start);
-    v_new_ts := ((new.new_date + v_new_start::time)::timestamp at time zone 'Asia/Seoul');
-    v_deadline := least(v_orig_ts, v_new_ts);
+  if new.status = 'extra' then
+    if new.late_override = 'missed' then
+      new.is_late_report := true;
+    else
+      new.is_late_report := false;
+    end if;
   else
-    v_deadline := v_orig_ts;
-  end if;
+    if new.new_date is not null then
+      v_new_start := coalesce(nullif(new.new_time, ''), v_start);
+      v_new_ts := ((new.new_date + v_new_start::time)::timestamp at time zone 'Asia/Seoul');
+      v_deadline := least(v_orig_ts, v_new_ts);
+    else
+      v_deadline := v_orig_ts;
+    end if;
 
-  if new.late_override = 'missed' then
-    new.is_late_report := true;
-  elsif new.late_override = 'ok' then
-    new.is_late_report := false;
-  else
-    new.is_late_report := coalesce(new.reported_at, now()) > v_deadline;
+    if new.late_override = 'missed' then
+      new.is_late_report := true;
+    elsif new.late_override = 'ok' then
+      new.is_late_report := false;
+    else
+      new.is_late_report := coalesce(new.reported_at, now()) > v_deadline;
+    end if;
   end if;
 
   new.updated_at := now();
@@ -176,21 +193,116 @@ begin
 end;
 $$;
 
+-- 5-1. 놀세이버 PIN (비공개 테이블 + RPC) -----------------------
+-- 놀세이버(놀이 교사) 이름별 PIN 해시만 보관. anon에게 테이블/해시는 공개되지 않고 RPC로만 확인/설정.
+create table if not exists public.teacher_pins (
+  teacher_name text primary key,
+  pin_hash text not null,
+  updated_at timestamptz not null default now()
+);
+
+create or replace function public.teacher_pin_is_set(p_name text)
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.teacher_pins
+     where teacher_name = trim(coalesce(p_name, '')) and pin_hash is not null
+  );
+$$;
+
+create or replace function public.teacher_check_pin(p_name text, p_pin text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  h text;
+begin
+  select pin_hash into h from public.teacher_pins
+   where teacher_name = trim(coalesce(p_name, ''));
+  if h is null then
+    return false;
+  end if;
+  return h = encode(sha256(convert_to(coalesce(p_pin, ''), 'UTF8')), 'hex');
+end;
+$$;
+
+-- 기존 PIN이 없을 때는 p_old를 무시하고 최초 설정, 이미 있으면 p_old가 일치할 때만 변경
+create or replace function public.teacher_set_pin(p_name text, p_old text, p_new text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text := trim(coalesce(p_name, ''));
+  h text;
+begin
+  if v_name = '' or length(coalesce(p_new, '')) < 4 then
+    return false;
+  end if;
+  select pin_hash into h from public.teacher_pins where teacher_name = v_name;
+  if h is not null and h <> encode(sha256(convert_to(coalesce(p_old, ''), 'UTF8')), 'hex') then
+    return false;
+  end if;
+  insert into public.teacher_pins (teacher_name, pin_hash, updated_at)
+  values (v_name, encode(sha256(convert_to(p_new, 'UTF8')), 'hex'), now())
+  on conflict (teacher_name) do update
+    set pin_hash = excluded.pin_hash, updated_at = now();
+  return true;
+end;
+$$;
+
+-- 관리자 PIN이 맞으면 해당 놀세이버 PIN을 삭제해 다시 설정할 수 있게 한다.
+create or replace function public.admin_reset_teacher_pin(p_admin_pin text, p_name text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text := trim(coalesce(p_name, ''));
+begin
+  if v_name = '' then
+    return false;
+  end if;
+  if not public.admin_check_pin(p_admin_pin) then
+    return false;
+  end if;
+  delete from public.teacher_pins where teacher_name = v_name;
+  return true;
+end;
+$$;
+
 -- 6. 권한 / RLS ------------------------------------------------
 grant usage on schema public to anon, authenticated;
 
 grant select, insert, update, delete on public.children, public.schedule_events, public.alerts, public.settings to anon, authenticated;
 revoke all on public.admin_config from anon, authenticated;
+revoke all on public.teacher_pins from anon, authenticated;
 
 grant execute on function public.admin_pin_is_set() to anon, authenticated;
 grant execute on function public.admin_check_pin(text) to anon, authenticated;
 grant execute on function public.admin_set_pin(text, text) to anon, authenticated;
+revoke all on function public.teacher_pin_is_set(text) from public;
+revoke all on function public.teacher_check_pin(text, text) from public;
+revoke all on function public.teacher_set_pin(text, text, text) from public;
+revoke all on function public.admin_reset_teacher_pin(text, text) from public;
+grant execute on function public.teacher_pin_is_set(text) to anon, authenticated;
+grant execute on function public.teacher_check_pin(text, text) to anon, authenticated;
+grant execute on function public.teacher_set_pin(text, text, text) to anon, authenticated;
+grant execute on function public.admin_reset_teacher_pin(text, text) to anon, authenticated;
 
 alter table public.children enable row level security;
 alter table public.schedule_events enable row level security;
 alter table public.alerts enable row level security;
 alter table public.settings enable row level security;
 alter table public.admin_config enable row level security;
+alter table public.teacher_pins enable row level security;
 
 -- 링크만 알면 누구나 접속하는 화면: 공개 4개 테이블은 anon 읽기/쓰기 허용
 -- (관리자 전용 기능은 admin.html 화면의 PIN 잠금으로 가려짐)
