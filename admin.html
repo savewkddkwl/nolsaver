@@ -631,6 +631,44 @@
 
     .lock-card h1 { font-size: 19px; margin: 0; }
     .lock-card p { margin: 0; font-size: 13px; color: var(--ink-muted); line-height: 1.45; }
+
+    /* 40회기 · 80시간 진행 현황 */
+    .progress-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 13px;
+      margin-bottom: 10px;
+      display: grid;
+      gap: 9px;
+    }
+    .progress-card.muted { display: block; font-size: 12.5px; color: var(--ink-muted); font-weight: 700; line-height: 1.5; }
+    .pc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .pc-title { font-size: 13.5px; font-weight: 800; }
+    .pc-badge { display: inline-flex; align-items: center; font-size: 11px; font-weight: 800; color: var(--primary); background: var(--primary-soft); padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+    .pc-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    @media (max-width: 560px) { .pc-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .pc-metric { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; min-width: 0; }
+    .pc-metric .pc-label { display: block; font-size: 10.5px; font-weight: 700; color: var(--ink-muted); margin-bottom: 2px; }
+    .pc-metric .pc-val { display: block; font-family: "JetBrains Mono", "Pretendard", monospace; font-size: 15px; font-weight: 800; line-height: 1.25; word-break: keep-all; }
+    .pc-metric .pc-val small { font-family: inherit; font-size: 11px; font-weight: 700; color: var(--ink-muted); }
+    .pc-metric.remain .pc-val { color: var(--primary); }
+    .pc-bars { display: grid; gap: 5px; }
+    .pc-bar-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 38px; align-items: center; gap: 7px; font-size: 10.5px; font-weight: 700; color: var(--ink-muted); }
+    .pc-bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+    .pc-bar-fill { height: 100%; background: var(--primary); border-radius: 999px; }
+    .pc-end { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pc-end strong { font-family: "JetBrains Mono", "Pretendard", monospace; font-size: 14.5px; font-weight: 800; }
+    .pc-note { font-size: 11px; font-weight: 600; color: var(--ink-muted); }
+    .pc-warn { font-size: 11.5px; font-weight: 800; color: var(--nolsaver); background: var(--nolsaver-soft); border: 1px solid var(--nolsaver-border); border-radius: 8px; padding: 6px 9px; line-height: 1.4; }
+    .sess-badge { font-size: 9.5px; font-weight: 800; line-height: 1.5; color: var(--primary); background: var(--primary-soft); border: 1px solid rgba(15, 118, 110, 0.35); border-radius: 999px; padding: 0 4px; white-space: nowrap; }
+    .cal-cell.is-moved-target .sess-badge { color: var(--moved); background: var(--moved-soft); border-color: var(--moved); }
+    input.auto-end-input { background: var(--surface-2); font-family: "JetBrains Mono", "Pretendard", monospace; font-weight: 800; }
+    .auto-end-hint { font-size: 11.5px; font-weight: 700; color: var(--ink-muted); line-height: 1.45; margin-top: -3px; }
+    .auto-end-hint.warn { color: var(--nolsaver); }
+    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .mini-sub { display: block; font-size: 10.5px; font-weight: 700; color: var(--ink-muted); }
+    .mini-warn { display: block; font-size: 10.5px; font-weight: 800; color: var(--nolsaver); }
   </style>
 </head>
 <body>
@@ -704,6 +742,7 @@
 
         <div class="child-chips" id="childChips"></div>
         <div class="child-meta-banner" id="childMetaBanner" style="display:none;"></div>
+        <div class="progress-card" id="progressCard" style="display:none;"></div>
 
         <div class="cal-header">
           <button type="button" class="nav-btn" id="prevMonthBtn">◀ 이전</button>
@@ -743,6 +782,11 @@
           <div class="stat-label">보고누락</div>
           <div class="stat-num" id="statLate">0</div>
         </div>
+      </div>
+
+      <div class="card-box">
+        <h2>⏳ 아동별 회기·시간 진행 현황 (40회기 · 80시간 기준)</h2>
+        <div id="progressWrap"></div>
       </div>
 
       <div class="card-box">
@@ -804,14 +848,15 @@
           </div>
           <div class="form-row-2">
             <label class="field">
-              적용 시작일 (선택)
+              적용 시작일
               <input type="date" id="regStartDate" />
             </label>
             <label class="field">
-              적용 종료일 (선택)
-              <input type="date" id="regEndDate" />
+              적용 종료일 (40회기 자동 계산)
+              <input type="date" id="regEndDate" class="auto-end-input" readonly tabindex="-1" aria-readonly="true" />
             </label>
           </div>
+          <div class="auto-end-hint" id="regEndHint">요일을 선택하면 40회기 뒤 종료일을 자동으로 계산해요.</div>
           <label class="field">
             메모 (선택)
             <input type="text" id="regNote" placeholder="예: 계약 기간, 특이사항" />
@@ -972,14 +1017,15 @@
         </div>
         <div class="form-row-2">
           <label class="field">
-            적용 시작일 (선택)
+            적용 시작일
             <input type="date" id="editStartDate" />
           </label>
           <label class="field">
-            적용 종료일 (선택)
-            <input type="date" id="editEndDate" />
+            적용 종료일 (40회기 자동 계산)
+            <input type="date" id="editEndDate" class="auto-end-input" readonly tabindex="-1" aria-readonly="true" />
           </label>
         </div>
+        <div class="auto-end-hint" id="editEndHint">요일·시간을 바꾸면 40회기 종료일이 자동으로 다시 계산돼요.</div>
         <label class="field">
           메모 (선택)
           <input type="text" id="editNote" />
@@ -1064,6 +1110,205 @@
       function fmtDate(y, m, d) { return y + "-" + pad(m) + "-" + pad(d); }
       const todayStr = fmtDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
 
+      // ===== 40회기 · 80시간 자동 계산 (index.html / admin.html 동일 로직) =====
+      const TARGET_SESSIONS = 40;
+      const TARGET_HOURS = 80;
+      const MAX_SEARCH_DAYS = 500; // 시작일부터 최대 500일(약 2년) 안에서 40회기를 찾는다
+
+      function nsPad(n) { return String(n).padStart(2, "0"); }
+      function nsKstTodayStr(nowMs) {
+        const d = new Date((nowMs === undefined ? Date.now() : nowMs) + 9 * 3600 * 1000);
+        return d.getUTCFullYear() + "-" + nsPad(d.getUTCMonth() + 1) + "-" + nsPad(d.getUTCDate());
+      }
+      function nsTimeToMinutes(t) {
+        const p = String(t || "").split(":");
+        const h = Number(p[0]), m = Number(p[1]);
+        if (!isFinite(h) || !isFinite(m)) return 0;
+        return (((h % 24) + 24) % 24) * 60 + (((m % 60) + 60) % 60);
+      }
+      function nsMinutesToTime(mins) {
+        const m = ((Math.round(mins) % 1440) + 1440) % 1440;
+        return nsPad(Math.floor(m / 60)) + ":" + nsPad(m % 60);
+      }
+      function nsDurationMinutes(startT, endT) {
+        const s = nsTimeToMinutes(startT), e = nsTimeToMinutes(endT);
+        const d = e - s;
+        return d < 0 ? d + 1440 : d;
+      }
+      function nsParseDate(dateStr) {
+        const p = String(dateStr || "").split("-").map(Number);
+        if (p.length !== 3 || !isFinite(p[0]) || !isFinite(p[1]) || !isFinite(p[2])) return null;
+        return new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+      }
+      function nsFmtDateUtc(d) {
+        return d.getUTCFullYear() + "-" + nsPad(d.getUTCMonth() + 1) + "-" + nsPad(d.getUTCDate());
+      }
+      function nsAddDays(dateStr, n) {
+        const d = nsParseDate(dateStr);
+        if (!d) return null;
+        d.setUTCDate(d.getUTCDate() + n);
+        return nsFmtDateUtc(d);
+      }
+      function nsIsoToKstDate(iso) {
+        if (!iso) return "";
+        const t = new Date(iso).getTime();
+        if (isNaN(t)) return "";
+        return nsKstTodayStr(t);
+      }
+      function nsEffectiveStartDate(child, fallbackToday) {
+        if (child && child.start_date) return child.start_date;
+        const fromCreated = child ? nsIsoToKstDate(child.created_at) : "";
+        return fromCreated || fallbackToday;
+      }
+      function nsFormatHours(hours) {
+        const r = Math.round(Number(hours || 0) * 100) / 100;
+        if (Math.abs(r - Math.round(r)) < 1e-9) return Math.round(r) + "시간";
+        return r + "시간";
+      }
+      // KST(UTC+9) 기준 수업 종료 시각(ms). 기기 시간대와 무관하게 계산한다.
+      function nsSessionEndMs(dateStr, timeStr) {
+        const p = String(dateStr).split("-").map(Number);
+        const t = String(timeStr || "00:00").split(":").map(Number);
+        return Date.UTC(p[0], p[1] - 1, p[2], (t[0] || 0) - 9, t[1] || 0, 0, 0);
+      }
+
+      // 회차별 일정을 계산한다.
+      // - 정기 요일·시간으로 시작일부터 회기를 생성
+      // - same_day_cancel(당일취소): 그 날 회기를 제외(다음 회기가 뒤로 밀림)
+      // - rescheduled(일정변동): 원래 날짜 대신 new_date/new_time~new_end_time 회기로 이동(총 1회기)
+      // - 날짜순 정렬 후 40번째 회기의 날짜가 예상 종료일
+      function nsCalcSchedule(child, events, nowMs, fallbackToday) {
+        const c = child || {};
+        const now = (nowMs === undefined || nowMs === null) ? Date.now() : nowMs;
+        const today = fallbackToday || nsKstTodayStr(now);
+        const startDate = nsEffectiveStartDate(c, today);
+        const startWasMissing = !c.start_date;
+        const weekdays = Array.from(new Set((c.weekday || []).map(Number).filter((d) => d >= 0 && d <= 6)));
+        const baseStart = c.start_time || "17:30";
+        const baseEnd = c.end_time || "19:30";
+        const baseDur = nsDurationMinutes(baseStart, baseEnd);
+        const base = {
+          ok: false, reason: "", startDate: startDate, startWasMissing: startWasMissing,
+          endDate: null, sessions: [], byDate: {}, byOrigDate: {},
+          totalSessions: TARGET_SESSIONS, totalHours: TARGET_HOURS,
+          completedSessions: 0, completedHours: 0, remainingSessions: TARGET_SESSIONS, remainingHours: TARGET_HOURS,
+          plannedSessions: 0, cancelCount: 0, rescheduleCount: 0,
+          incomplete: false, overflowYear: null, overflowWarning: ""
+        };
+        if (!startDate || !nsParseDate(startDate)) { base.reason = "시작일 없음"; return base; }
+        if (weekdays.length === 0) { base.reason = "정기 요일 없음"; return base; }
+
+        const evByDate = {};
+        (events || []).forEach((e) => {
+          if (!e || !e.event_date) return;
+          if (e.status !== "same_day_cancel" && e.status !== "rescheduled") return;
+          evByDate[e.event_date] = e;
+        });
+
+        function timesForReschedule(ev) {
+          const st = ev.new_time || baseStart;
+          const en = ev.new_end_time || nsMinutesToTime(nsTimeToMinutes(st) + baseDur);
+          return { start: st, end: en, minutes: nsDurationMinutes(st, en) };
+        }
+
+        const sessions = [];
+        const handledDates = {};
+        for (let i = 0; i < MAX_SEARCH_DAYS; i++) {
+          const d = nsAddDays(startDate, i);
+          if (!d) break;
+          const pd = nsParseDate(d);
+          if (!pd) break;
+          const dow = pd.getUTCDay();
+          if (!weekdays.includes(dow)) continue;
+          handledDates[d] = true;
+          const ev = evByDate[d];
+          if (ev && ev.status === "same_day_cancel") continue; // 회기에서 제외
+          if (ev && ev.status === "rescheduled") {
+            const t = timesForReschedule(ev);
+            const newDate = ev.new_date || d;
+            sessions.push({
+              date: newDate, start: t.start, end: t.end, minutes: t.minutes,
+              endMs: nsSessionEndMs(newDate, t.end),
+              origDate: d, moved: newDate !== d, regular: false, eventId: ev.id || null
+            });
+          } else {
+            sessions.push({
+              date: d, start: baseStart, end: baseEnd, minutes: baseDur,
+              endMs: nsSessionEndMs(d, baseEnd),
+              origDate: d, moved: false, regular: true, eventId: null
+            });
+          }
+        }
+        // 정기 요일이 아닌 날짜에 기록된 일정변동(보강 회기)도 회기로 반영
+        Object.keys(evByDate).forEach((d) => {
+          if (handledDates[d]) return;
+          const ev = evByDate[d];
+          if (ev.status !== "rescheduled") return;
+          const t = timesForReschedule(ev);
+          const newDate = ev.new_date || d;
+          sessions.push({
+            date: newDate, start: t.start, end: t.end, minutes: t.minutes,
+            endMs: nsSessionEndMs(newDate, t.end),
+            origDate: d, moved: newDate !== d, regular: false, extra: true, eventId: ev.id || null
+          });
+        });
+
+        sessions.sort((a, b) =>
+          String(a.date).localeCompare(String(b.date))
+          || (nsTimeToMinutes(a.start) - nsTimeToMinutes(b.start))
+          || String(a.origDate).localeCompare(String(b.origDate)));
+
+        const active = sessions.slice(0, TARGET_SESSIONS).map((s, idx) => Object.assign({}, s, { no: idx + 1 }));
+
+        let cancelCount = 0, rescheduleCount = 0;
+        Object.keys(evByDate).forEach((d) => {
+          if (evByDate[d].status === "same_day_cancel") { if (handledDates[d]) cancelCount++; }
+          else if (evByDate[d].status === "rescheduled") rescheduleCount++;
+        });
+
+        const byDate = {}, byOrigDate = {};
+        active.forEach((s) => {
+          if (!byDate[s.date]) byDate[s.date] = [];
+          byDate[s.date].push(s);
+          if (s.origDate) {
+            if (!byOrigDate[s.origDate]) byOrigDate[s.origDate] = [];
+            byOrigDate[s.origDate].push(s);
+          }
+        });
+
+        let completed = 0, completedMinutes = 0;
+        active.forEach((s) => {
+          if (s.endMs <= now) { completed++; completedMinutes += Math.max(0, s.minutes || 0); }
+        });
+        const completedHours = Math.round((completedMinutes / 60) * 100) / 100;
+        const endDate = active.length ? active[active.length - 1].date : null;
+        const startYear = Number(String(startDate).slice(0, 4));
+        let overflowYear = null, overflowWarning = "";
+        if (endDate && Number(String(endDate).slice(0, 4)) > startYear) {
+          overflowYear = startYear;
+          overflowWarning = "※ 40회기 종료일이 " + startYear + "년 12월 31일을 넘어가요";
+        }
+
+        base.ok = true;
+        base.endDate = endDate;
+        base.sessions = active;
+        base.byDate = byDate;
+        base.byOrigDate = byOrigDate;
+        base.plannedSessions = sessions.length;
+        base.completedSessions = completed;
+        base.completedHours = completedHours;
+        base.remainingSessions = Math.max(0, TARGET_SESSIONS - completed);
+        base.remainingHours = Math.max(0, Math.round((TARGET_HOURS - completedHours) * 100) / 100);
+        base.cancelCount = cancelCount;
+        base.rescheduleCount = rescheduleCount;
+        base.incomplete = sessions.length < TARGET_SESSIONS;
+        base.overflowYear = overflowYear;
+        base.overflowWarning = overflowWarning;
+        return base;
+      }
+      // ===== /40회기 · 80시간 자동 계산 =====
+
+
       function h(tag, cls, text) {
         const el = document.createElement(tag);
         if (cls) el.className = cls;
@@ -1123,13 +1368,27 @@
         return "매주 " + dows + " " + c.start_time + "~" + c.end_time;
       }
 
-      function hasRegularScheduleOn(child, dateStr) {
-        if (!child.weekday || !child.weekday.length) return false;
-        if (child.start_date && dateStr < child.start_date) return false;
-        if (child.end_date && dateStr > child.end_date) return false;
-        const p = dateStr.split("-").map(Number);
-        const dow = new Date(p[0], p[1] - 1, p[2]).getDay();
-        return child.weekday.includes(dow);
+      // 하나의 아동에 대한 40회기·80시간 진행 현황을 계산한다.
+      function childSummary(child) {
+        const evs = state.events.filter((e) => e.child_id === child.id);
+        return nsCalcSchedule(child, evs, Date.now(), nsKstTodayStr(Date.now()));
+      }
+
+      // 일정 변동·취소가 바뀐 뒤 children.end_date(저장용 스냅샷)를 자동 계산 종료일로 맞춘다.
+      // 화면 표시는 항상 children + schedule_events에서 실시간 재계산하므로 이 동기화가 실패해도 표시는 정확하다.
+      async function syncChildEndDate(childId) {
+        if (!sb || !childId) return;
+        const child = state.children.find((c) => c.id === childId);
+        if (!child) return;
+        const sum = childSummary(child);
+        if (!sum.ok || !sum.endDate) return;
+        if (child.end_date === sum.endDate) return;
+        try {
+          const res = await sb.from("children").update({ end_date: sum.endDate }).eq("id", childId);
+          if (!res.error) await loadAll(true);
+        } catch (err) {
+          // 동기화 실패는 화면 계산에 영향을 주지 않는다.
+        }
       }
 
       function showToast(msg) {
@@ -1351,6 +1610,82 @@
         }
       }
 
+      function renderProgressCard() {
+        const box = $("progressCard");
+        if (!box) return;
+        const child = state.children.find((c) => c.id === selectedChildId);
+        if (state.loading || !child) { box.style.display = "none"; return; }
+        box.style.display = "grid";
+        box.className = "progress-card";
+        box.textContent = "";
+        const sum = childSummary(child);
+        if (!sum.ok) {
+          box.className = "progress-card muted";
+          box.textContent = "⏳ 40회기 자동 계산을 할 수 없어요: " + (sum.reason || "정기 일정 정보 부족") + " — 정기 요일·시간·적용 시작일을 확인해 주세요.";
+          return;
+        }
+
+        const head = h("div", "pc-head");
+        head.appendChild(h("span", "pc-title", "40회기 · 80시간 진행 현황"));
+        head.appendChild(h("span", "pc-badge", "40회기 자동"));
+        box.appendChild(head);
+
+        const metrics = h("div", "pc-metrics");
+        const addMetric = (label, value, unit, remain) => {
+          const m = h("div", "pc-metric" + (remain ? " remain" : ""));
+          m.appendChild(h("span", "pc-label", label));
+          const v = h("span", "pc-val");
+          v.appendChild(document.createTextNode(value));
+          if (unit) {
+            const s = document.createElement("small");
+            s.textContent = unit;
+            v.appendChild(s);
+          }
+          m.appendChild(v);
+          metrics.appendChild(m);
+        };
+        addMetric("진행 회기", sum.completedSessions + "회기 ", "/ 40회기");
+        addMetric("남은 회기", sum.remainingSessions + "회기", "", true);
+        addMetric("진행 시간", nsFormatHours(sum.completedHours) + " ", "/ 80시간");
+        addMetric("남은 시간", nsFormatHours(sum.remainingHours), "", true);
+        box.appendChild(metrics);
+
+        const pctS = Math.min(100, Math.round((sum.completedSessions / TARGET_SESSIONS) * 100));
+        const pctH = Math.min(100, Math.round((sum.completedHours / TARGET_HOURS) * 100));
+        const bars = h("div", "pc-bars");
+        [["회기", pctS], ["시간", pctH]].forEach(([label, pct]) => {
+          const row = h("div", "pc-bar-row");
+          row.appendChild(h("span", null, label));
+          const bar = h("div", "pc-bar");
+          const fill = h("div", "pc-bar-fill");
+          fill.style.width = pct + "%";
+          bar.appendChild(fill);
+          row.appendChild(bar);
+          row.appendChild(h("span", null, pct + "%"));
+          bars.appendChild(row);
+        });
+        box.appendChild(bars);
+
+        const end = h("div", "pc-end");
+        end.appendChild(document.createTextNode("예상 종료일"));
+        end.appendChild(h("strong", null, sum.endDate || "—"));
+        const notes = [];
+        if (sum.cancelCount > 0) notes.push("당일취소 " + sum.cancelCount + "건");
+        if (sum.rescheduleCount > 0) notes.push("일정변동 " + sum.rescheduleCount + "건");
+        end.appendChild(h("span", "pc-note", "※ 일정변동·취소 반영 자동 계산" + (notes.length ? " (" + notes.join(" · ") + ")" : "")));
+        box.appendChild(end);
+
+        if (sum.startWasMissing) {
+          box.appendChild(h("div", "pc-note", "※ 적용 시작일이 비어 있어 등록일(" + sum.startDate + ") 기준으로 계산했어요."));
+        }
+        if (sum.incomplete) {
+          box.appendChild(h("div", "pc-warn", "※ 500일 안에 40회기를 모두 채우지 못했어요. 일정 기록을 확인해 주세요."));
+        }
+        if (sum.overflowWarning) {
+          box.appendChild(h("div", "pc-warn", sum.overflowWarning));
+        }
+      }
+
       function renderCalendar() {
         $("calMonthTitle").textContent = viewYear + "-" + pad(viewMonth);
         const wrap = $("calendarWrap");
@@ -1371,15 +1706,11 @@
         }
 
         const childEvents = state.events.filter((e) => e.child_id === child.id);
+        const sum = nsCalcSchedule(child, childEvents, Date.now(), nsKstTodayStr(Date.now()));
         const evByDate = {};
-        const movedIn = {};
-        childEvents.forEach((e) => {
-          evByDate[e.event_date] = e;
-          if (e.status === "rescheduled" && e.new_date && e.new_date !== e.event_date) {
-            if (!movedIn[e.new_date]) movedIn[e.new_date] = [];
-            movedIn[e.new_date].push(e);
-          }
-        });
+        childEvents.forEach((e) => { evByDate[e.event_date] = e; });
+        const byDate = sum.byDate || {};
+        const byOrigDate = sum.byOrigDate || {};
 
         const grid = h("div", "cal-grid");
         DOW_NAMES.forEach((d, idx) => {
@@ -1396,34 +1727,45 @@
           const cell = h("div", "cal-cell");
           if (dateStr === todayStr) cell.classList.add("is-today");
 
+          const ev = evByDate[dateStr];
+          const daySessions = byDate[dateStr] || [];
+          const origSessions = byOrigDate[dateStr] || [];
+
           const dayHead = h("div", "cal-day-num");
           dayHead.appendChild(h("span", "d", String(day)));
+          if (daySessions.length > 0) {
+            dayHead.appendChild(h("span", "sess-badge", daySessions.map((s) => s.no + "회").join(" ")));
+          }
           cell.appendChild(dayHead);
-
-          const ev = evByDate[dateStr];
-          const isReg = hasRegularScheduleOn(child, dateStr);
-          const movedInList = movedIn[dateStr] || [];
 
           if (ev) {
             const ownerCls = ev.reason_owner === "child" ? "child" : "nolsaver";
             cell.classList.add(ev.reason_owner === "child" ? "is-child" : "is-nolsaver");
             cell.appendChild(h("div", "cal-pill " + ownerCls,
               "[" + OWNER_SHORT[ev.reason_owner || "nolsaver"] + "] " + STATUS_LABEL[ev.status]));
-            if (ev.status === "rescheduled" && ev.new_date) {
-              let mt = "→ " + ev.new_date.slice(5);
-              if (ev.new_time) mt += " " + ev.new_time;
-              cell.appendChild(h("div", "cal-pill " + ownerCls, mt));
+            if (ev.status === "rescheduled") {
+              const movedOut = origSessions.find((s) => s.date !== dateStr);
+              if (movedOut) {
+                cell.appendChild(h("div", "cal-pill " + ownerCls,
+                  movedOut.no + "회 → " + movedOut.date.slice(5) + " " + movedOut.start));
+              } else {
+                const sameDay = origSessions.find((s) => s.date === dateStr);
+                if (sameDay) cell.appendChild(h("div", "cal-pill " + ownerCls, sameDay.start + "~" + sameDay.end));
+              }
             }
             if (ev.is_late_report) cell.appendChild(h("div", "cal-pill late", "보고누락"));
-          } else if (isReg) {
-            cell.classList.add("has-sched");
-            cell.appendChild(h("div", "cal-pill sched", child.start_time + "~" + child.end_time));
           }
 
-          movedInList.forEach((m) => {
-            if (!ev) cell.classList.add("is-moved-target");
-            const t = (m.new_time && m.new_end_time) ? (m.new_time + "~" + m.new_end_time) : (child.start_time + "~" + child.end_time);
-            cell.appendChild(h("div", "cal-pill moved", "변경 " + t));
+          daySessions.forEach((s) => {
+            if (ev && ev.status === "rescheduled" && s.origDate === dateStr && s.date === dateStr) return;
+            const isMovedIn = s.moved || !s.regular;
+            if (isMovedIn) {
+              if (!ev) cell.classList.add("is-moved-target");
+              cell.appendChild(h("div", "cal-pill moved", "변경 " + s.start + "~" + s.end));
+            } else {
+              if (!ev) cell.classList.add("has-sched");
+              cell.appendChild(h("div", "cal-pill sched", s.start + "~" + s.end));
+            }
           });
 
           cell.addEventListener("click", () => openEventModal(child, dateStr, ev || null));
@@ -1467,6 +1809,58 @@
         $("statNolsaver").textContent = String(nolTotal);
         $("statChild").textContent = String(chiTotal);
         $("statLate").textContent = String(lateTotal);
+
+        // 회기·시간 진행 현황 (40회기 · 80시간 기준)
+        const pWrap = $("progressWrap");
+        if (pWrap) {
+          pWrap.textContent = "";
+          if (children.length === 0) {
+            pWrap.appendChild(h("p", "subtitle", "등록된 아동이 없습니다."));
+          } else {
+            const scroll = h("div", "table-scroll");
+            const tbl = h("table", "summary-table");
+            const thead = h("thead");
+            const hr = h("tr");
+            ["아동 (놀세이버)", "진행 회기", "남은 회기", "진행 시간", "남은 시간", "예상 종료일"].forEach((t, i) => {
+              const th = h("th", null, t);
+              if (i > 0) th.style.textAlign = "right";
+              hr.appendChild(th);
+            });
+            thead.appendChild(hr);
+            tbl.appendChild(thead);
+            const tb = h("tbody");
+            children.slice().sort((a, b) => String(a.teacher_name + a.name).localeCompare(String(b.teacher_name + b.name), "ko")).forEach((c) => {
+              const sum = childSummary(c);
+              const tr = h("tr");
+              tr.appendChild(h("td", null, c.name + " (" + c.teacher_name + ")"));
+              if (!sum.ok) {
+                const tdMsg = h("td", null, "계산 불가 (" + (sum.reason || "일정 정보 부족") + ")");
+                tdMsg.colSpan = 4;
+                tdMsg.style.fontSize = "12px";
+                tdMsg.style.color = "var(--ink-muted)";
+                tr.appendChild(tdMsg);
+                tr.appendChild(h("td", "num", "—"));
+              } else {
+                tr.appendChild(h("td", "num", sum.completedSessions + "회기"));
+                const tdRemain = h("td", "num", sum.remainingSessions + "회기");
+                tdRemain.style.color = sum.remainingSessions === 0 ? "var(--ok)" : "var(--primary)";
+                tr.appendChild(tdRemain);
+                tr.appendChild(h("td", "num", nsFormatHours(sum.completedHours)));
+                tr.appendChild(h("td", "num", nsFormatHours(sum.remainingHours)));
+                const tdEnd = h("td", "num");
+                tdEnd.appendChild(h("span", null, sum.endDate || "—"));
+                if (sum.overflowWarning) tdEnd.appendChild(h("span", "mini-warn", "⚠ " + sum.overflowYear + "년 12/31 초과"));
+                if (sum.startWasMissing) tdEnd.appendChild(h("span", "mini-sub", "등록일 기준"));
+                tr.appendChild(tdEnd);
+              }
+              tb.appendChild(tr);
+            });
+            tbl.appendChild(tb);
+            scroll.appendChild(tbl);
+            pWrap.appendChild(scroll);
+            pWrap.appendChild(h("p", "hint-text", "진행 회기·시간은 수업 종료 시각(KST)이 지난 유효 회기 기준이에요. 남은 회기 = 40 − 진행 회기, 남은 시간 = 80시간 − 진행 시간."));
+          }
+        }
 
         const tMap = {};
         children.forEach((c) => {
@@ -1638,9 +2032,12 @@
 
       async function deleteEventById(evId) {
         if (!sb || !state.unlocked) return;
+        const ev = state.events.find((e) => e.id === evId);
+        const childId = ev ? ev.child_id : null;
         const { error } = await sb.from("schedule_events").delete().eq("id", evId);
         if (error) { showToast("삭제에 실패했어요: " + error.message); return; }
         await loadAll(true);
+        if (childId) await syncChildEndDate(childId);
         showToast("변동 기록을 삭제했어요");
       }
 
@@ -1658,9 +2055,24 @@
           const title = h("div", null, (c.contract_change_needed ? "🚨 " : "") + c.name + " (놀세이버: " + c.teacher_name + ")");
           title.style.fontWeight = "700";
           info.appendChild(title);
+          const sum = childSummary(c);
           let period = "";
-          if (c.start_date || c.end_date) period = " · " + (c.start_date || "") + " ~ " + (c.end_date || "");
+          const endShown = (sum.ok && sum.endDate) ? sum.endDate : (c.end_date || "");
+          const startShown = c.start_date || (sum.ok ? sum.startDate : "");
+          if (startShown || endShown) period = " · " + (startShown || "") + " ~ " + endShown + (sum.ok ? " (40회기 자동)" : "");
           info.appendChild(h("div", "subtitle", schedSummary(c) + period));
+          if (sum.ok) {
+            info.appendChild(h("div", "subtitle",
+              "진행 " + sum.completedSessions + "/40회기 · 남은 " + sum.remainingSessions + "회기 · 남은 " + nsFormatHours(sum.remainingHours) + " · 예상 종료일 " + (sum.endDate || "—")));
+            if (sum.overflowWarning) {
+              const ow = h("div", "subtitle", sum.overflowWarning);
+              ow.style.color = "var(--nolsaver)";
+              ow.style.fontWeight = "800";
+              info.appendChild(ow);
+            }
+          } else {
+            info.appendChild(h("div", "subtitle", "40회기 계산 불가: " + (sum.reason || "일정 정보 부족")));
+          }
           if (c.note) info.appendChild(h("div", "subtitle", "메모: " + c.note));
           if (c.contract_change_needed) {
             const warn = h("div", null, "정기일정 수정됨 · 계약서 변경 필요");
@@ -1713,6 +2125,7 @@
         renderRules();
         renderContractAlerts();
         renderSelectors();
+        renderProgressCard();
         renderCalendar();
         renderOverview();
         renderLog();
@@ -1872,6 +2285,7 @@
         }
         $("eventModal").classList.remove("open");
         await loadAll(true);
+        await syncChildEndDate(child.id);
         showToast("달력에 반영했어요");
       }
 
@@ -1886,7 +2300,81 @@
       }
 
       document.querySelectorAll(".dow-picker .dow-chip").forEach((chip) => {
-        chip.addEventListener("click", () => chip.classList.toggle("selected"));
+        chip.addEventListener("click", () => {
+          chip.classList.toggle("selected");
+          const picker = chip.closest(".dow-picker");
+          if (picker && picker.id === "dowPicker") updateRegPreview();
+          else if (picker && picker.id === "editDowPicker") updateEditPreview();
+        });
+      });
+
+      function nsFormHint(sum, extraNote) {
+        if (!sum.ok) {
+          return {
+            cls: "auto-end-hint",
+            text: sum.reason === "정기 요일 없음"
+              ? "요일을 선택하면 40회기 종료일이 자동으로 계산돼요."
+              : "적용 시작일을 선택하면 40회기 종료일이 자동으로 계산돼요."
+          };
+        }
+        const perSession = sum.sessions.length ? sum.sessions[0].minutes / 60 : 0;
+        const totalHours = sum.sessions.reduce((a, s) => a + (s.minutes || 0), 0) / 60;
+        let txt = "※ 40회기 자동 계산: 회당 " + nsFormatHours(perSession) + " × 40회기 = " + nsFormatHours(totalHours) + " · 일정변동·당일취소가 생기면 자동으로 다시 계산돼요.";
+        if (extraNote) txt += " " + extraNote;
+        if (sum.startWasMissing) txt += " (시작일 미입력 → " + sum.startDate + " 기준)";
+        if (sum.overflowWarning) txt += " " + sum.overflowWarning;
+        return { cls: "auto-end-hint" + (sum.overflowWarning || sum.startWasMissing ? " warn" : ""), text: txt };
+      }
+
+      function updateRegPreview() {
+        const endInput = $("regEndDate");
+        const hint = $("regEndHint");
+        if (!endInput || !hint) return;
+        const weekdays = getSelectedDows("dowPicker");
+        const startTime = val("regStartTime") || "17:30";
+        const endTime = val("regEndTime") || "19:30";
+        const startDateRaw = val("regStartDate") || null;
+        const sum = nsCalcSchedule({ start_date: startDateRaw, weekday: weekdays, start_time: startTime, end_time: endTime }, [], Date.now(), nsKstTodayStr(Date.now()));
+        endInput.value = sum.ok ? (sum.endDate || "") : "";
+        const hh = nsFormHint(sum, "");
+        hint.className = hh.cls;
+        hint.textContent = hh.text;
+      }
+
+      function initRegDefaults() {
+        if (!$("regStartDate").value) $("regStartDate").value = nsKstTodayStr(Date.now());
+        updateRegPreview();
+      }
+
+      function updateEditPreview() {
+        const endInput = $("editEndDate");
+        const hint = $("editEndHint");
+        if (!endInput || !hint) return;
+        const prev = editingChildId ? state.children.find((c) => c.id === editingChildId) : null;
+        const weekdays = getSelectedDows("editDowPicker");
+        const startTime = val("editStartTime") || "17:30";
+        const endTime = val("editEndTime") || "19:30";
+        const startDateRaw = val("editStartDate") || null;
+        const events = editingChildId ? state.events.filter((e) => e.child_id === editingChildId) : [];
+        const sum = nsCalcSchedule({ start_date: startDateRaw, created_at: prev ? prev.created_at : null, weekday: weekdays, start_time: startTime, end_time: endTime }, events, Date.now(), nsKstTodayStr(Date.now()));
+        const evCount = sum.ok ? (sum.cancelCount + sum.rescheduleCount) : 0;
+        const hh = nsFormHint(sum, evCount > 0 ? "(이 아동 기록 반영: 일정변동 " + sum.rescheduleCount + "건 · 당일취소 " + sum.cancelCount + "건)" : "");
+        hint.className = hh.cls;
+        hint.textContent = hh.text;
+        endInput.value = sum.ok ? (sum.endDate || "") : "";
+      }
+
+      ["regStartDate", "regStartTime", "regEndTime"].forEach((id) => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener("input", updateRegPreview);
+        el.addEventListener("change", updateRegPreview);
+      });
+      ["editStartDate", "editStartTime", "editEndTime"].forEach((id) => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener("input", updateEditPreview);
+        el.addEventListener("change", updateEditPreview);
       });
 
       $("childForm").addEventListener("submit", async (e) => {
@@ -1898,17 +2386,18 @@
         const startTime = val("regStartTime");
         const endTime = val("regEndTime");
         const startDate = val("regStartDate") || null;
-        const endDate = val("regEndDate") || null;
         const note = val("regNote");
 
         if (!teacher || !name || weekdays.length === 0 || !startTime || !endTime) {
           showToast("이름·요일·시간을 모두 입력해 주세요");
           return;
         }
-        if (endDate && startDate && endDate < startDate) {
-          showToast("적용 종료일이 시작일보다 빨라요");
+        if (!startDate) {
+          showToast("적용 시작일을 선택해 주세요");
           return;
         }
+        const sumForSave = nsCalcSchedule({ start_date: startDate, weekday: weekdays, start_time: startTime, end_time: endTime }, [], Date.now(), nsKstTodayStr(Date.now()));
+        const endDate = sumForSave.endDate || null;
 
         const { data, error } = await sb.from("children").insert({
           name: name,
@@ -1925,6 +2414,7 @@
 
         $("regChild").value = "";
         $("regNote").value = "";
+        updateRegPreview();
         if (data && data.id) selectedChildId = data.id;
         await loadAll(true);
         document.querySelector('.tab-btn[data-tab="calendar"]').click();
@@ -1938,10 +2428,11 @@
         $("editChildName").value = c.name || "";
         $("editStartTime").value = c.start_time || "17:30";
         $("editEndTime").value = c.end_time || "19:30";
-        $("editStartDate").value = c.start_date || "";
-        $("editEndDate").value = c.end_date || "";
+        $("editStartDate").value = c.start_date || nsIsoToKstDate(c.created_at) || nsKstTodayStr(Date.now());
+        $("editEndDate").value = "";
         $("editNote").value = c.note || "";
         setSelectedDows("editDowPicker", c.weekday || []);
+        updateEditPreview();
         $("editChildModal").classList.add("open");
       }
 
@@ -1958,17 +2449,19 @@
         const startTime = val("editStartTime");
         const endTime = val("editEndTime");
         const startDate = val("editStartDate") || null;
-        const endDate = val("editEndDate") || null;
         const note = val("editNote");
 
         if (!teacher || !name || weekdays.length === 0 || !startTime || !endTime) {
           showToast("이름·요일·시간을 모두 입력해 주세요");
           return;
         }
-        if (endDate && startDate && endDate < startDate) {
-          showToast("적용 종료일이 시작일보다 빨라요");
+        if (!startDate) {
+          showToast("적용 시작일을 선택해 주세요");
           return;
         }
+        const eventsForChild = state.events.filter((e) => e.child_id === editingChildId);
+        const sumForEdit = nsCalcSchedule({ start_date: startDate, weekday: weekdays, start_time: startTime, end_time: endTime }, eventsForChild, Date.now(), nsKstTodayStr(Date.now()));
+        const endDate = sumForEdit.endDate || null;
 
         const prevSummary = schedSummary(prev);
         const nextObj = { weekday: weekdays, start_time: startTime, end_time: endTime };
@@ -2117,6 +2610,7 @@
         sessionStorage.setItem(ADMIN_SESSION_KEY, "1");
         $("lockScreen").style.display = "none";
         $("appRoot").style.display = "block";
+        initRegDefaults();
         renderAll();
       }
 
