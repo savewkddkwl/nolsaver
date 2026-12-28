@@ -22,7 +22,7 @@ create table if not exists public.children (
 
 -- 2. 날짜별 변동/취소/추가 일정 기록 ----------------------------
 -- status: 'rescheduled' = 사전 일정 변동 및 취소, 'same_day_cancel' = 당일 일정 변동 및 취소,
---         'extra' = 추가 일정 (새 회기) — report/late 판정과 변동 카운트에서 제외
+--         'extra' = 추가 일정 (새 회기) — 변동 카운트(교사사유·아동사유·사전·당일)에서는 제외, 보고누락 판정에는 포함
 create table if not exists public.schedule_events (
   id uuid primary key default gen_random_uuid(),
   child_id uuid not null references public.children(id) on delete cascade,
@@ -48,13 +48,13 @@ alter table public.schedule_events add constraint schedule_events_status_check
   check (status in ('rescheduled', 'same_day_cancel', 'extra'));
 
 -- 보고누락 자동 판정 트리거
--- 규칙: 상태(rescheduled=사전 일정 변동 및 취소 / same_day_cancel=당일 일정 변동 및 취소)와 무관하게
---       new_date가 있으면 원래 일정과 변경 일정 중 '더 빠른 날짜'의 수업 시작 시간 이전에 보고해야 하며,
+-- 규칙: 상태(rescheduled=사전 일정 변동 및 취소 / same_day_cancel=당일 일정 변동 및 취소 / extra=추가 일정·새 회기)와 무관하게
+--       변동·취소는 new_date가 있으면 원래 일정과 변경 일정 중 '더 빠른 날짜'의 수업 시작 시간 이전에 보고해야 하며,
 --       그 시각이 지난 뒤에 기록하면 보고누락(is_late_report = true).
 --       new_date가 비어 있으면(그냥 취소) 원래 일정의 수업 시작 시간이 기준.
+--       'extra'(추가 일정·새 회기)는 해당 날짜(event_date)의 추가 수업 시작 시각(new_time, 없으면 정기 start_time)이 기준이며,
+--       그 시각이 지난 뒤에 기록하면 보고누락(is_late_report = true).
 --       late_override = 'ok' → 정상 보고 처리, 'missed' → 보고누락 처리 (관리자 수동 조정)
---       'extra'(추가 일정·새 회기)는 보고누락 판정 대상이 아니므로 is_late_report = false
---       (단, 관리자가 late_override = 'missed'로 지정한 경우만 true).
 create or replace function public.schedule_events_before_write()
 returns trigger
 language plpgsql
@@ -77,27 +77,22 @@ begin
   v_orig_ts := ((new.event_date + v_start::time)::timestamp at time zone 'Asia/Seoul');
 
   if new.status = 'extra' then
-    if new.late_override = 'missed' then
-      new.is_late_report := true;
-    else
-      new.is_late_report := false;
-    end if;
+    v_new_start := coalesce(nullif(new.new_time, ''), v_start);
+    v_deadline := ((new.event_date + v_new_start::time)::timestamp at time zone 'Asia/Seoul');
+  elsif new.new_date is not null then
+    v_new_start := coalesce(nullif(new.new_time, ''), v_start);
+    v_new_ts := ((new.new_date + v_new_start::time)::timestamp at time zone 'Asia/Seoul');
+    v_deadline := least(v_orig_ts, v_new_ts);
   else
-    if new.new_date is not null then
-      v_new_start := coalesce(nullif(new.new_time, ''), v_start);
-      v_new_ts := ((new.new_date + v_new_start::time)::timestamp at time zone 'Asia/Seoul');
-      v_deadline := least(v_orig_ts, v_new_ts);
-    else
-      v_deadline := v_orig_ts;
-    end if;
+    v_deadline := v_orig_ts;
+  end if;
 
-    if new.late_override = 'missed' then
-      new.is_late_report := true;
-    elsif new.late_override = 'ok' then
-      new.is_late_report := false;
-    else
-      new.is_late_report := coalesce(new.reported_at, now()) > v_deadline;
-    end if;
+  if new.late_override = 'missed' then
+    new.is_late_report := true;
+  elsif new.late_override = 'ok' then
+    new.is_late_report := false;
+  else
+    new.is_late_report := coalesce(new.reported_at, now()) > v_deadline;
   end if;
 
   new.updated_at := now();

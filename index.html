@@ -929,7 +929,7 @@
         </label>
 
         <div id="evExtraFields" class="form-grid">
-          <p class="hint-text" style="margin:0;">정기 수업이 없는 빈 날짜에 새 회기를 추가해요. 추가 일정은 40회기 계산에 1회기로 포함되고, 보고누락·변동 카운트에는 집계되지 않아요.</p>
+          <p class="hint-text" style="margin:0;">정기 수업이 없는 빈 날짜에 새 회기를 추가해요. 추가 일정은 40회기 계산에 1회기로 포함되고, 변동(교사·아동 사유) 카운트에는 집계되지 않아요. 수업 시작 시각 이후 등록하면 보고누락으로 집계돼요.</p>
           <div class="form-row-2">
             <label class="field">
               시작 시간
@@ -1418,8 +1418,12 @@
         return pad(d.getHours()) + ":" + pad(d.getMinutes());
       }
 
-      function computeDeadlineMs(child, origDate, newDate, newStartTime) {
+      function computeDeadlineMs(child, origDate, newDate, newStartTime, status, extraStartTime) {
         const origStart = child.start_time || "00:00";
+        if (status === "extra") {
+          // 추가 일정(새 회기)은 해당 날짜의 추가 수업 시작 시각이 보고 마감 (new_time 미입력 시 정기 시작 시각)
+          return parseLocalMs(origDate, extraStartTime || origStart);
+        }
         const origMs = parseLocalMs(origDate, origStart);
         if (newDate) {
           const newMs = parseLocalMs(newDate, newStartTime || origStart);
@@ -1785,6 +1789,7 @@
               cell.classList.add("is-extra");
               cell.appendChild(h("div", "cal-pill extra", "+추가 " + exStart + "~" + exEnd));
               if (ev.reason_text) cell.appendChild(h("div", "cal-pill extra-note", ev.reason_text));
+              if (ev.is_late_report) cell.appendChild(h("div", "cal-pill late", "보고누락"));
             } else {
               const ownerCls = ev.reason_owner === "child" ? "child" : "nolsaver";
               const isSameDay = ev.status === "same_day_cancel";
@@ -1852,9 +1857,10 @@
         children.forEach((c) => { childById[c.id] = c; });
 
         const changeEvents = events.filter((e) => e.status === "rescheduled" || e.status === "same_day_cancel");
+        const lateEvents = events.filter((e) => (e.status === "rescheduled" || e.status === "same_day_cancel" || e.status === "extra") && e.is_late_report);
         const nolTotal = changeEvents.filter((e) => e.reason_owner === "nolsaver").length;
         const chiTotal = changeEvents.filter((e) => e.reason_owner === "child").length;
-        const lateTotal = changeEvents.filter((e) => e.is_late_report).length;
+        const lateTotal = lateEvents.length;
 
         document.getElementById("statChildren").textContent = String(children.length);
         document.getElementById("statNolsaver").textContent = String(nolTotal);
@@ -1918,12 +1924,17 @@
         children.forEach((c) => {
           if (!tMap[c.teacher_name]) tMap[c.teacher_name] = { total: 0, pre: 0, sameDay: 0, late: 0 };
         });
-        changeEvents.forEach((e) => {
+        // 보고누락은 변동·취소 + 추가 일정(뒤늦게 등록된 건) 모두 집계하고,
+        // 교사사유/사전/당일 변동 카운트에는 추가 일정(extra)을 넣지 않는다.
+        events.forEach((e) => {
+          const isChange = e.status === "rescheduled" || e.status === "same_day_cancel";
+          const isExtra = e.status === "extra";
+          if (!isChange && !isExtra) return;
           const c = childById[e.child_id];
           const tName = c ? c.teacher_name : "알 수 없음";
           if (!tMap[tName]) tMap[tName] = { total: 0, pre: 0, sameDay: 0, late: 0 };
           if (e.is_late_report) tMap[tName].late++;
-          if (e.reason_owner === "nolsaver") {
+          if (isChange && e.reason_owner === "nolsaver") {
             tMap[tName].total++;
             if (e.status === "rescheduled") tMap[tName].pre++;
             else if (e.status === "same_day_cancel") tMap[tName].sameDay++;
@@ -1968,7 +1979,7 @@
           tbl.appendChild(tb);
           scroll.appendChild(tbl);
           tWrap.appendChild(scroll);
-          tWrap.appendChild(h("p", "hint-text", "교사사유 = 사전 + 당일 합계(놀세이버 사유). 보고누락은 보고 마감 이후에 기록된 변동·취소 건수예요. 추가 일정은 카운트에서 제외돼요."));
+          tWrap.appendChild(h("p", "hint-text", "교사사유 = 사전 + 당일 합계(놀세이버 사유). 보고누락은 보고 마감 이후에 기록된 변동·취소와 추가 일정 건수예요. 추가 일정은 변동(교사사유·사전·당일) 카운트에서만 제외돼요."));
         }
 
         // 아동별
@@ -1976,10 +1987,13 @@
         children.forEach((c) => {
           cMap[c.id] = { label: c.name + " (" + c.teacher_name + ")", total: 0, pre: 0, sameDay: 0, late: 0, contractWarn: !!c.contract_change_needed };
         });
-        changeEvents.forEach((e) => {
+        events.forEach((e) => {
+          const isChange = e.status === "rescheduled" || e.status === "same_day_cancel";
+          const isExtra = e.status === "extra";
+          if (!isChange && !isExtra) return;
           if (!cMap[e.child_id]) cMap[e.child_id] = { label: "삭제된 아동", total: 0, pre: 0, sameDay: 0, late: 0, contractWarn: false };
           if (e.is_late_report) cMap[e.child_id].late++;
-          if (e.reason_owner === "child") {
+          if (isChange && e.reason_owner === "child") {
             cMap[e.child_id].total++;
             if (e.status === "rescheduled") cMap[e.child_id].pre++;
             else if (e.status === "same_day_cancel") cMap[e.child_id].sameDay++;
@@ -2026,7 +2040,7 @@
           tbl.appendChild(tb);
           scroll.appendChild(tbl);
           cWrap.appendChild(scroll);
-          cWrap.appendChild(h("p", "hint-text", "아동사유 = 사전 + 당일 합계(아동 사유) · 추가 일정은 카운트에서 제외돼요"));
+          cWrap.appendChild(h("p", "hint-text", "아동사유 = 사전 + 당일 합계(아동 사유) · 추가 일정은 변동 카운트에서 제외되고, 보고누락으로 집계된 추가 일정은 상태 배지에 반영돼요"));
         }
       }
 
@@ -2057,6 +2071,7 @@
             const top = h("div", "log-top");
             top.appendChild(h("span", null,
               "[추가 일정] " + e.event_date + " " + exStart + "~" + exEnd + (e.reason_text ? " (" + e.reason_text + ")" : "")));
+            if (e.is_late_report) top.appendChild(h("span", "status-chip status-contract", "보고누락"));
             main.appendChild(top);
             main.appendChild(h("div", "log-sub",
               (c ? c.name + " (" + c.teacher_name + ")" : "삭제된 아동") + " / 기록 시각: " + formatIso(e.reported_at)));
@@ -2118,25 +2133,20 @@
         if (!activeEventCtx) return;
         const status = document.getElementById("evType").value;
         const box = document.getElementById("evReportStatusBox");
-        if (status === "extra") {
-          box.style.display = "block";
-          box.className = "report-status-box ok";
-          box.textContent = "✅ 추가 일정은 보고누락으로 집계되지 않아요 (40회기 계산에는 1회기로 포함).";
-          return;
-        }
-        if (status !== "rescheduled" && status !== "same_day_cancel") { box.style.display = "none"; return; }
+        if (status !== "rescheduled" && status !== "same_day_cancel" && status !== "extra") { box.style.display = "none"; return; }
         box.style.display = "block";
 
         const existing = activeEventCtx.ev;
         const newDate = document.getElementById("evNewDate").value;
         const newStart = document.getElementById("evNewStart").value;
-        const deadlineMs = computeDeadlineMs(activeEventCtx.child, activeEventCtx.dateStr, newDate, newStart);
+        const extraStart = document.getElementById("evExtraStart").value;
+        const deadlineMs = computeDeadlineMs(activeEventCtx.child, activeEventCtx.dateStr, newDate, newStart, status, extraStart);
         const refMs = (existing && existing.reported_at) ? new Date(existing.reported_at).getTime() : Date.now();
         const missed = refMs > deadlineMs;
 
         box.className = "report-status-box " + (missed ? "late" : "ok");
         box.textContent = missed
-          ? "⚠️ 보고누락: 사전 보고 마감(" + formatDateTime(deadlineMs) + ") 이후에 기록되어 '보고누락'으로 표시됩니다."
+          ? "⚠️ 보고누락: 기준 시간(" + formatDateTime(deadlineMs) + ")이 지나 등록됩니다."
           : "✅ 정상 보고: 기준 시간(" + formatDateTime(deadlineMs) + ") 이전 보고입니다.";
       }
 
@@ -2169,6 +2179,7 @@
             addRow("추가 시간", (existingEv.new_time || child.start_time) + "~" + (existingEv.new_end_time || child.end_time));
             addRow("메모", existingEv.reason_text || "(입력 없음)");
             addRow("기록 시각", formatIso(existingEv.reported_at));
+            if (existingEv.is_late_report) addRow("보고누락", "⚠️ 보고누락으로 표시된 기록");
           } else {
             addRow("구분", "[" + OWNER_LABEL[existingEv.reason_owner || "nolsaver"] + "] " + STATUS_LABEL[existingEv.status]);
             if (existingEv.new_date) {
@@ -2638,6 +2649,8 @@
       document.getElementById("evType").addEventListener("change", syncEventFormVisibility);
       document.getElementById("evNewDate").addEventListener("change", updateReportStatusPreview);
       document.getElementById("evNewStart").addEventListener("change", updateReportStatusPreview);
+      document.getElementById("evExtraStart").addEventListener("change", updateReportStatusPreview);
+      document.getElementById("evExtraStart").addEventListener("input", updateReportStatusPreview);
 
       document.getElementById("evCloseBtn").addEventListener("click", () => {
         document.getElementById("eventModal").classList.remove("open");

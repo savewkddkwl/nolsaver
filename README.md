@@ -25,7 +25,7 @@
 - `schedule_events`: id, child_id, event_date, status('rescheduled'=사전 일정 변동 및 취소 | 'same_day_cancel'=당일 일정 변동 및 취소 | 'extra'=추가 일정(새 회기)), reason_owner('nolsaver'|'child'), reason_text, new_date, new_time, new_end_time, reported_at, is_late_report, late_override('ok'|'missed'|null), created_by_role('sharer'|'admin'), created_at, updated_at — (child_id, event_date) 유니크
   - 변동·취소 두 상태 모두 `new_date`(변경 날짜)를 가질 수 있다(보강이 있으면 입력, 그냥 취소면 비움).
   - `extra`(추가 일정, 2026-12-28 추가): `reason_owner='nolsaver'`, `new_date=null`, `new_time`=시작·`new_end_time`=종료(기본값은 아동 정기 시작·종료 시간), `reason_text`=메모. status CHECK 제약에 `'extra'` 포함.
-  - BEFORE INSERT/UPDATE 트리거가 보고누락 자동 판정: 변동·취소(`rescheduled`·`same_day_cancel`)는 `new_date`가 있으면 원래 일정·변경 일정 중 더 빠른 날짜의 수업 시작 시각(KST)을, 없으면 원래 일정 시작 시각을 기준으로 `reported_at`이 지나 기록되면 `is_late_report = true`. `late_override='ok'/'missed'`가 있으면 그 값을 우선. **`extra`는 보고누락 판정 대상이 아니므로 항상 `is_late_report = false`**(단 `late_override='missed'`로 관리자가 지정한 경우만 true).
+  - BEFORE INSERT/UPDATE 트리거가 보고누락 자동 판정: 변동·취소(`rescheduled`·`same_day_cancel`)는 `new_date`가 있으면 원래 일정·변경 일정 중 더 빠른 날짜의 수업 시작 시각(KST)을, 없으면 원래 일정 시작 시각을 기준으로 `reported_at`이 지나 기록되면 `is_late_report = true`. **`extra`(추가 일정·새 회기)는 해당 날짜(`event_date`)의 추가 수업 시작 시각(`new_time`, 비어 있으면 정기 `start_time`)을 기준으로 `reported_at`이 지나 기록되면 `is_late_report = true`.** `late_override='ok'/'missed'`가 있으면 그 값을 우선한다.
 - `alerts`: id, child_id, message, resolved, created_at — 정기일정 수정 시 생성, '계약서 반영 완료'로 resolved
 - `settings`: key/value — missed_limit=5, missed_warn=4, nolsaver_limit=null, child_limit=null, memo=''
 - `admin_config`: 관리자 PIN SHA-256 해시 전용 비공개 테이블 (anon 접근 불가, RLS 정책 없음)
@@ -45,20 +45,20 @@
 
 ## 추가 일정(새 회기) — 2026-12-28 추가
 - 달력에서 **빈 날짜(정기 수업도 없고 기존 기록도 없는 날)를 클릭**하면 구분 선택지가 `추가 일정 (새 회기)`로 기본 선택된다(정기 수업 요일이면 기존처럼 `사전 일정 변동 및 취소` 기본, 빈 날짜에서도 사전/당일 변동·취소 선택 가능).
-- `추가 일정 (새 회기)` 선택 시 사유 주체·변경 날짜 입력칸은 숨기고 **시작 시간·종료 시간**(기본값: 아동 정기 `start_time`/`end_time`)과 **메모(선택)**만 표시. 저장 값: `status='extra'`, `reason_owner='nolsaver'`, `new_date=null`, `new_time`=시작, `new_end_time`=종료, `reason_text`=메모. 보고누락 예고 배너는 "추가 일정은 보고누락으로 집계되지 않아요".
-- `nsCalcSchedule`(두 화면 동일 블록): `extra` 이벤트는 `event_date`에 `new_time || child.start_time` ~ `new_end_time || child.end_time`으로 **유효 회기 1회**를 더한다(정기 요일 여부와 무관). 날짜순 정렬 후 40회기 계산에 포함되어 추가 일정을 넣으면 **예상 종료일이 1회기 앞당겨짐**. `extraCount`로 따로 세며 교사사유/아동사유/사전/당일/보고누락/일정 변경/취소 카운트와 상단 통계 카드·전체 현황 표에서는 **제외**된다.
-- 달력 날짜 칸: 청록/에메랄드 계열 `+추가 HH:MM~HH:MM` 배지(+ 메모), 회차 배지(`N회`), 범례에 `추가 일정` 추가. 변동 내역 탭: `[추가 일정] YYYY-MM-DD HH:MM~HH:MM (메모)` 형식으로 표시. 진행 카드 문구에 `추가 일정 N건 포함` 표시.
+- `추가 일정 (새 회기)` 선택 시 사유 주체·변경 날짜 입력칸은 숨기고 **시작 시간·종료 시간**(기본값: 아동 정기 `start_time`/`end_time`)과 **메모(선택)**만 표시. 저장 값: `status='extra'`, `reason_owner='nolsaver'`, `new_date=null`, `new_time`=시작, `new_end_time`=종료, `reason_text`=메모. 모달의 보고누락 예고 배너는 다른 구분과 동일하게 **추가 수업 시작 시각(기준 시간) 기준으로 `정상 보고`/`보고누락` 여부를 실시간 표시**한다(기준 시간이 지나 등록하면 보고누락). 힌트 문구: "추가 일정은 40회기 계산에 1회기로 포함되고, 변동(교사·아동 사유) 카운트에는 집계되지 않아요. 수업 시작 시각 이후 등록하면 보고누락으로 집계돼요."
+- `nsCalcSchedule`(두 화면 동일 블록): `extra` 이벤트는 `event_date`에 `new_time || child.start_time` ~ `new_end_time || child.end_time`으로 **유효 회기 1회**를 더한다(정기 요일 여부와 무관). 날짜순 정렬 후 40회기 계산에 포함되어 추가 일정을 넣으면 **예상 종료일이 1회기 앞당겨짐**. `extraCount`로 따로 세며 교사사유/아동사유/사전/당일/일정 변경/취소 카운트와 상단 통계 카드·전체 현황 표의 **변동 카운트에서는 제외**된다. 단, `extra` 중 `is_late_report=true`인 건은 **보고누락 카운트(상단 통계 카드 `보고누락` + 놀세이버 표 `보고누락` 열 + 상태 배지 판정)**에 포함된다.
+- 달력 날짜 칸: 청록/에메랄드 계열 `+추가 HH:MM~HH:MM` 배지(+ 메모), 회차 배지(`N회`), 범례에 `추가 일정` 추가. **`extra` 중 `is_late_report=true`인 건은 다른 구분과 똑같이 빨간 `보고누락` 배지를 표시**한다. 변동 내역 탭: `[추가 일정] YYYY-MM-DD HH:MM~HH:MM (메모)` 형식으로 표시하고 보고누락이면 `보고누락` 칩을 붙인다. 진행 카드 문구에 `추가 일정 N건 포함` 표시.
 - 저장·수정·삭제 후 `children.end_date`도 자동 동기화.
 
 ## 전체 현황 표 — 사전/당일 카운트 (2026-12-28 수정)
 - **놀세이버별 일정 변동 현황** 열: `놀세이버 | 교사사유 | 사전 | 당일 | 보고누락 | 상태`
   - `교사사유` = `reason_owner='nolsaver'` 전체(`사전 + 당일`), 진한 주황 칩으로 강조
   - `사전` = `reason_owner='nolsaver'` & `status='rescheduled'`, `당일` = `reason_owner='nolsaver'` & `status='same_day_cancel'` (회색 보조 숫자)
-  - `보고누락` = 해당 놀세이버 담당 아동에게 기록된 변동·취소 중 `is_late_report=true` 건수(사유 주체 무관, 기존 집계 유지)
+  - `보고누락` = 해당 놀세이버 담당 아동에게 기록된 변동·취소 + 추가 일정(`extra`) 중 `is_late_report=true` 건수(사유 주체 무관, 2026-12-28 추가 일정 보고누락 포함으로 확장)
 - **아동별 일정 변동 현황** 열: `아동 (놀세이버) | 아동사유 | 사전 | 당일 | 상태` (보고누락 열 없음)
   - `아동사유` = `reason_owner='child'` 전체(`사전 + 당일`), 진한 장미색 칩으로 강조
   - `사전`/`당일` = `reason_owner='child'` & `status='rescheduled'/'same_day_cancel'`
-  - 상태 배지 판정에는 기존처럼 내부적으로 `late` 값(보고누락 횟수)을 계속 사용하되 표에는 표시하지 않는다.
+  - 상태 배지 판정에는 기존처럼 내부적으로 `late` 값(보고누락 횟수, 추가 일정 포함)을 계속 사용하되 표에는 표시하지 않는다.
 
 ## 40회기 · 80시간 자동 계산 (2026-12-28 추가 · 사전·당일 규칙 통일)
 - 기준: `TARGET_SESSIONS = 40`, `TARGET_HOURS = 80` — `index.html`·`admin.html`의 `nsCalcSchedule` 블록에 같은 로직·같은 상수로 들어 있음(두 파일의 계산 블록은 동일).
