@@ -465,6 +465,24 @@
 
     .summary-table th { font-size: 11.5px; color: var(--ink-muted); font-weight: 700; }
     .summary-table td.num { text-align: right; font-family: "JetBrains Mono", "Pretendard", monospace; font-weight: 700; }
+    .summary-table td.sub-count { color: var(--ink-muted); font-weight: 600; }
+    .summary-table th.th-total { color: #ffffff; border-radius: 8px 8px 0 0; }
+    .summary-table th.th-total.nolsaver { background: #b45309; }
+    .summary-table th.th-total.child { background: #be123c; }
+    .total-chip {
+      display: inline-block;
+      min-width: 42px;
+      text-align: center;
+      font-family: "JetBrains Mono", "Pretendard", monospace;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      color: #ffffff;
+    }
+    .total-chip.nolsaver { background: #b45309; }
+    .total-chip.child { background: #be123c; }
 
     .status-chip {
       display: inline-block;
@@ -505,7 +523,6 @@
 
     .report-status-box.ok { background: var(--ok-soft); color: var(--ok); }
     .report-status-box.late { background: var(--contract-bg); border: 1.5px solid var(--contract-border); color: var(--contract); }
-    .sameday-tip { font-size: 11.5px; font-weight: 700; line-height: 1.4; color: var(--nolsaver); background: var(--nolsaver-soft); border: 1px solid var(--nolsaver-border); border-radius: 8px; padding: 6px 9px; }
 
     .empty-state {
       text-align: center;
@@ -788,7 +805,7 @@
           <span class="legend-item"><span class="dot nol"></span>놀세이버 사유</span>
           <span class="legend-item"><span class="dot chi"></span>아동 사유</span>
           <span class="legend-item"><span class="dot mov"></span>변경된 보강일</span>
-          <span class="legend-item"><span class="dot sameday"></span>당일 변동·취소 (사전 안내 권장)</span>
+          <span class="legend-item"><span class="dot sameday"></span>당일 변동·취소</span>
           <span class="legend-item"><span class="dot late"></span>보고누락</span>
         </div>
 
@@ -860,7 +877,6 @@
             <option value="same_day_cancel">당일 일정 변동 및 취소</option>
           </select>
         </label>
-        <div id="evSameDayTip" class="sameday-tip" style="display:none;">⚠️ 당일 변동·취소는 가급적 사전에 알려 주세요.</div>
 
         <div id="evChangeFields" class="form-grid">
           <label class="field">
@@ -1742,14 +1758,18 @@
         // 놀세이버별
         const tMap = {};
         children.forEach((c) => {
-          if (!tMap[c.teacher_name]) tMap[c.teacher_name] = { total: 0, late: 0 };
+          if (!tMap[c.teacher_name]) tMap[c.teacher_name] = { total: 0, pre: 0, sameDay: 0, late: 0 };
         });
         changeEvents.forEach((e) => {
           const c = childById[e.child_id];
           const tName = c ? c.teacher_name : "알 수 없음";
-          if (!tMap[tName]) tMap[tName] = { total: 0, late: 0 };
+          if (!tMap[tName]) tMap[tName] = { total: 0, pre: 0, sameDay: 0, late: 0 };
           if (e.is_late_report) tMap[tName].late++;
-          if (e.reason_owner === "nolsaver") tMap[tName].total++;
+          if (e.reason_owner === "nolsaver") {
+            tMap[tName].total++;
+            if (e.status === "rescheduled") tMap[tName].pre++;
+            else if (e.status === "same_day_cancel") tMap[tName].sameDay++;
+          }
         });
 
         const tWrap = document.getElementById("teacherWrap");
@@ -1758,13 +1778,13 @@
         if (tEntries.length === 0) {
           tWrap.appendChild(h("p", "subtitle", "등록된 놀세이버가 없습니다."));
         } else {
+          const scroll = h("div", "table-scroll");
           const tbl = h("table", "summary-table");
           const thead = h("thead");
           const hr = h("tr");
-          ["놀세이버", "교사사유", "보고누락", "상태"].forEach((t, i) => {
-            const th = h("th", null, t);
-            if (i > 0 && i < 3) th.style.textAlign = "right";
-            if (i === 3) th.style.textAlign = "right";
+          ["놀세이버", "교사사유", "사전", "당일", "보고누락", "상태"].forEach((t, i) => {
+            const th = h("th", i === 1 ? "th-total nolsaver" : null, t);
+            if (i > 0) th.style.textAlign = "right";
             hr.appendChild(th);
           });
           thead.appendChild(hr);
@@ -1773,29 +1793,39 @@
           tEntries.forEach(([name, st]) => {
             const tr = h("tr");
             tr.appendChild(h("td", null, name));
-            tr.appendChild(h("td", "num", st.total + "회"));
+            const tdTotal = h("td", "num total-cell");
+            tdTotal.appendChild(h("span", "total-chip nolsaver", st.total + "회"));
+            tr.appendChild(tdTotal);
+            tr.appendChild(h("td", "num sub-count", st.pre + "회"));
+            tr.appendChild(h("td", "num sub-count", st.sameDay + "회"));
             const tdLate = h("td", "num", st.late + "회");
             if (st.late > 0) tdLate.style.color = "var(--contract)";
             tr.appendChild(tdLate);
-            const td4 = h("td");
-            td4.style.textAlign = "right";
-            td4.appendChild(statusChipFor(st, rules, rules.nolsaverLimit));
-            tr.appendChild(td4);
+            const tdStatus = h("td");
+            tdStatus.style.textAlign = "right";
+            tdStatus.appendChild(statusChipFor(st, rules, rules.nolsaverLimit));
+            tr.appendChild(tdStatus);
             tb.appendChild(tr);
           });
           tbl.appendChild(tb);
-          tWrap.appendChild(tbl);
+          scroll.appendChild(tbl);
+          tWrap.appendChild(scroll);
+          tWrap.appendChild(h("p", "hint-text", "교사사유 = 사전 + 당일 합계(놀세이버 사유). 보고누락은 보고 마감 이후에 기록된 변동·취소 건수예요."));
         }
 
         // 아동별
         const cMap = {};
         children.forEach((c) => {
-          cMap[c.id] = { label: c.name + " (" + c.teacher_name + ")", total: 0, late: 0, contractWarn: !!c.contract_change_needed };
+          cMap[c.id] = { label: c.name + " (" + c.teacher_name + ")", total: 0, pre: 0, sameDay: 0, late: 0, contractWarn: !!c.contract_change_needed };
         });
         changeEvents.forEach((e) => {
-          if (!cMap[e.child_id]) cMap[e.child_id] = { label: "삭제된 아동", total: 0, late: 0, contractWarn: false };
+          if (!cMap[e.child_id]) cMap[e.child_id] = { label: "삭제된 아동", total: 0, pre: 0, sameDay: 0, late: 0, contractWarn: false };
           if (e.is_late_report) cMap[e.child_id].late++;
-          if (e.reason_owner === "child") cMap[e.child_id].total++;
+          if (e.reason_owner === "child") {
+            cMap[e.child_id].total++;
+            if (e.status === "rescheduled") cMap[e.child_id].pre++;
+            else if (e.status === "same_day_cancel") cMap[e.child_id].sameDay++;
+          }
         });
 
         const cWrap = document.getElementById("childWrap");
@@ -1804,11 +1834,12 @@
         if (cEntries.length === 0) {
           cWrap.appendChild(h("p", "subtitle", "등록된 아동이 없습니다."));
         } else {
+          const scroll = h("div", "table-scroll");
           const tbl = h("table", "summary-table");
           const thead = h("thead");
           const hr = h("tr");
-          ["아동 (놀세이버)", "아동사유", "보고누락", "상태"].forEach((t, i) => {
-            const th = h("th", null, t);
+          ["아동 (놀세이버)", "아동사유", "사전", "당일", "상태"].forEach((t, i) => {
+            const th = h("th", i === 1 ? "th-total child" : null, t);
             if (i > 0) th.style.textAlign = "right";
             hr.appendChild(th);
           });
@@ -1818,23 +1849,26 @@
           cEntries.forEach((st) => {
             const tr = h("tr");
             tr.appendChild(h("td", null, st.label));
-            tr.appendChild(h("td", "num", st.total + "회"));
-            const tdLate = h("td", "num", st.late + "회");
-            if (st.late > 0) tdLate.style.color = "var(--contract)";
-            tr.appendChild(tdLate);
-            const td4 = h("td");
-            td4.style.textAlign = "right";
+            const tdTotal = h("td", "num total-cell");
+            tdTotal.appendChild(h("span", "total-chip child", st.total + "회"));
+            tr.appendChild(tdTotal);
+            tr.appendChild(h("td", "num sub-count", st.pre + "회"));
+            tr.appendChild(h("td", "num sub-count", st.sameDay + "회"));
+            const tdStatus = h("td");
+            tdStatus.style.textAlign = "right";
             if (st.contractWarn) {
               const chip = h("span", "status-chip status-contract", "계약서 변경 필요");
-              td4.appendChild(chip);
+              tdStatus.appendChild(chip);
             } else {
-              td4.appendChild(statusChipFor(st, rules, rules.childLimit));
+              tdStatus.appendChild(statusChipFor(st, rules, rules.childLimit));
             }
-            tr.appendChild(td4);
+            tr.appendChild(tdStatus);
             tb.appendChild(tr);
           });
           tbl.appendChild(tb);
-          cWrap.appendChild(tbl);
+          scroll.appendChild(tbl);
+          cWrap.appendChild(scroll);
+          cWrap.appendChild(h("p", "hint-text", "아동사유 = 사전 + 당일 합계(아동 사유)"));
         }
       }
 
@@ -1902,8 +1936,6 @@
         const isChange = t === "rescheduled" || t === "same_day_cancel";
         document.getElementById("evChangeFields").style.display = isChange ? "grid" : "none";
         document.getElementById("evRescheduleFields").style.display = isChange ? "grid" : "none";
-        const tip = document.getElementById("evSameDayTip");
-        if (tip) tip.style.display = t === "same_day_cancel" ? "block" : "none";
         updateReportStatusPreview();
       }
 
