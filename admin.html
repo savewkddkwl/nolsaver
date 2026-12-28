@@ -339,6 +339,7 @@
     .dot.chi { background: var(--child); }
     .dot.mov { background: var(--moved); }
     .dot.late { background: var(--contract-border); }
+    .dot.sameday { background: var(--nolsaver-border); }
 
     .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 
@@ -364,6 +365,7 @@
     .cal-cell.is-nolsaver { background: var(--nolsaver-soft); border-color: var(--nolsaver-border); }
     .cal-cell.is-child { background: var(--child-soft); border-color: var(--child-border); }
     .cal-cell.is-moved-target { background: var(--moved-soft); border-color: var(--moved); }
+    .cal-cell.is-sameday { border: 1.5px dashed var(--nolsaver-border); }
 
     .cal-day-num {
       font-family: "JetBrains Mono", "Pretendard", monospace;
@@ -391,6 +393,7 @@
     .cal-pill.child { color: var(--child); }
     .cal-pill.moved { color: var(--moved); }
     .cal-pill.late { background: var(--contract-border); color: #ffffff; text-align: center; }
+    .cal-pill.sameday { background: var(--nolsaver-soft); color: var(--nolsaver); border: 1px solid var(--nolsaver-border); font-weight: 800; }
 
     .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 
@@ -464,6 +467,7 @@
     .report-status-box { border-radius: 10px; padding: 9px 11px; font-size: 12.5px; font-weight: 700; line-height: 1.45; }
     .report-status-box.ok { background: var(--ok-soft); color: var(--ok); }
     .report-status-box.late { background: var(--contract-bg); border: 1.5px solid var(--contract-border); color: var(--contract); }
+    .sameday-tip { font-size: 11.5px; font-weight: 700; line-height: 1.4; color: var(--nolsaver); background: var(--nolsaver-soft); border: 1px solid var(--nolsaver-border); border-radius: 8px; padding: 6px 9px; }
 
     .empty-state { text-align: center; padding: 28px 16px; color: var(--ink-muted); font-size: 13.5px; line-height: 1.5; }
     .hint-text { font-size: 12px; color: var(--ink-muted); line-height: 1.45; margin: 8px 0 0; }
@@ -755,11 +759,12 @@
           <span class="legend-item"><span class="dot nol"></span>놀세이버 사유</span>
           <span class="legend-item"><span class="dot chi"></span>아동 사유</span>
           <span class="legend-item"><span class="dot mov"></span>변경된 보강일</span>
+          <span class="legend-item"><span class="dot sameday"></span>당일 변동·취소 (사전 안내 권장)</span>
           <span class="legend-item"><span class="dot late"></span>보고누락</span>
         </div>
 
         <div id="calendarWrap"></div>
-        <p class="hint-text">날짜를 누르면 일정변동·당일취소 입력·수정, 보고누락 수동 조정, 기록 삭제를 할 수 있어요. 공유자가 등록한 기록도 여기서 수정·삭제해요.</p>
+        <p class="hint-text">날짜를 누르면 사전·당일 일정 변동 및 취소 입력·수정, 보고누락 수동 조정, 기록 삭제를 할 수 있어요. 공유자가 등록한 기록도 여기서 수정·삭제해요.</p>
       </div>
     </section>
 
@@ -803,7 +808,7 @@
     <!-- 3. 변동 내역 -->
     <section class="panel" id="panel-log">
       <div class="card-box">
-        <h2>📝 일정 변동·당일 취소 기록</h2>
+        <h2>📝 사전·당일 일정 변동 및 취소 기록</h2>
         <div id="logWrap"></div>
       </div>
     </section>
@@ -917,11 +922,12 @@
         <label class="field">
           구분
           <select id="evType">
-            <option value="rescheduled">일정 변동 (날짜·시간 변경)</option>
-            <option value="same_day_cancel">당일 취소</option>
+            <option value="rescheduled">사전 일정 변동 및 취소</option>
+            <option value="same_day_cancel">당일 일정 변동 및 취소</option>
             <option value="scheduled">기록 지우기 (정상 일정으로 되돌리기)</option>
           </select>
         </label>
+        <div id="evSameDayTip" class="sameday-tip" style="display:none;">⚠️ 당일 변동·취소는 가급적 사전에 알려 주세요.</div>
 
         <div id="evChangeFields" class="form-grid">
           <label class="field">
@@ -933,6 +939,7 @@
           </label>
 
           <div id="evRescheduleFields" class="form-grid">
+            <p class="hint-text" style="margin:0;">변경할 날짜·시간 (보강이 있으면 입력, 그냥 취소면 비워 두세요)</p>
             <label class="field">
               변경된 날짜 (선택)
               <input type="date" id="evNewDate" />
@@ -1072,7 +1079,8 @@
       const SUPABASE_URL = "https://uawnmverfqqwbncuofta.supabase.co";
       const SUPABASE_KEY = "sb_publishable_DrPdFtGKJljLc8qphop5bA_FmK-ixDy";
       const DOW_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
-      const STATUS_LABEL = { rescheduled: "일정 변동", same_day_cancel: "당일 취소" };
+      const STATUS_LABEL = { rescheduled: "사전 일정 변동 및 취소", same_day_cancel: "당일 일정 변동 및 취소" };
+      const STATUS_SHORT = { rescheduled: "사전 변동·취소", same_day_cancel: "당일 변동·취소" };
       const OWNER_LABEL = { nolsaver: "놀세이버 사유", child: "아동 사유" };
       const OWNER_SHORT = { nolsaver: "교사", child: "아동" };
       const ADMIN_SESSION_KEY = "ns_admin_unlocked";
@@ -1171,11 +1179,24 @@
         const t = String(timeStr || "00:00").split(":").map(Number);
         return Date.UTC(p[0], p[1] - 1, p[2], (t[0] || 0) - 9, t[1] || 0, 0, 0);
       }
+      // 변동·취소 상태 (사전 일정 변동 및 취소 = rescheduled, 당일 일정 변동 및 취소 = same_day_cancel)
+      function nsIsChangeStatus(status) {
+        return status === "rescheduled" || status === "same_day_cancel";
+      }
+      // 변동·취소 건수 요약 문구 (예: "사전 변동·취소 1건 · 당일 변동·취소 2건 / 일정 변경 1건 · 취소 2건")
+      function nsEventCountText(sum) {
+        const parts = [];
+        if (sum.preCount > 0) parts.push("사전 변동·취소 " + sum.preCount + "건");
+        if (sum.sameDayCount > 0) parts.push("당일 변동·취소 " + sum.sameDayCount + "건");
+        if (parts.length === 0) return "";
+        return parts.join(" · ") + " / 일정 변경 " + sum.movedCount + "건 · 취소 " + sum.cancelCount + "건";
+      }
 
       // 회차별 일정을 계산한다.
       // - 정기 요일·시간으로 시작일부터 회기를 생성
-      // - same_day_cancel(당일취소): 그 날 회기를 제외(다음 회기가 뒤로 밀림)
-      // - rescheduled(일정변동): 원래 날짜 대신 new_date/new_time~new_end_time 회기로 이동(총 1회기)
+      // - 사전 일정 변동 및 취소(rescheduled) · 당일 일정 변동 및 취소(same_day_cancel) 두 상태 모두 같은 규칙:
+      //   · new_date가 있으면 그 날짜 회기(new_time~new_end_time, 시간 미입력 시 정기 시간·정기 시간 길이 유지)로 이동한 1회기
+      //   · new_date가 비어 있으면 그 날 회기를 제외(취소, 0회기·0시간) → 뒤 회기가 1회씩 밀려 40회기 종료일이 뒤로 밀림
       // - 날짜순 정렬 후 40번째 회기의 날짜가 예상 종료일
       function nsCalcSchedule(child, events, nowMs, fallbackToday) {
         const c = child || {};
@@ -1192,7 +1213,7 @@
           endDate: null, sessions: [], byDate: {}, byOrigDate: {},
           totalSessions: TARGET_SESSIONS, totalHours: TARGET_HOURS,
           completedSessions: 0, completedHours: 0, remainingSessions: TARGET_SESSIONS, remainingHours: TARGET_HOURS,
-          plannedSessions: 0, cancelCount: 0, rescheduleCount: 0,
+          plannedSessions: 0, preCount: 0, sameDayCount: 0, movedCount: 0, cancelCount: 0, rescheduleCount: 0,
           incomplete: false, overflowYear: null, overflowWarning: ""
         };
         if (!startDate || !nsParseDate(startDate)) { base.reason = "시작일 없음"; return base; }
@@ -1201,11 +1222,11 @@
         const evByDate = {};
         (events || []).forEach((e) => {
           if (!e || !e.event_date) return;
-          if (e.status !== "same_day_cancel" && e.status !== "rescheduled") return;
+          if (!nsIsChangeStatus(e.status)) return;
           evByDate[e.event_date] = e;
         });
 
-        function timesForReschedule(ev) {
+        function timesForMove(ev) {
           const st = ev.new_time || baseStart;
           const en = ev.new_end_time || nsMinutesToTime(nsTimeToMinutes(st) + baseDur);
           return { start: st, end: en, minutes: nsDurationMinutes(st, en) };
@@ -1222,10 +1243,10 @@
           if (!weekdays.includes(dow)) continue;
           handledDates[d] = true;
           const ev = evByDate[d];
-          if (ev && ev.status === "same_day_cancel") continue; // 회기에서 제외
-          if (ev && ev.status === "rescheduled") {
-            const t = timesForReschedule(ev);
-            const newDate = ev.new_date || d;
+          if (ev) {
+            if (!ev.new_date) continue; // 변경 날짜 없음 = 취소 → 그 날 회기 제외(뒤 회기가 밀림)
+            const t = timesForMove(ev);
+            const newDate = ev.new_date;
             sessions.push({
               date: newDate, start: t.start, end: t.end, minutes: t.minutes,
               endMs: nsSessionEndMs(newDate, t.end),
@@ -1239,13 +1260,13 @@
             });
           }
         }
-        // 정기 요일이 아닌 날짜에 기록된 일정변동(보강 회기)도 회기로 반영
+        // 정기 요일이 아닌 날짜에 기록된 변동·취소 중 변경 날짜(new_date)가 있는 건(보강 회기)도 1회기로 반영
         Object.keys(evByDate).forEach((d) => {
           if (handledDates[d]) return;
           const ev = evByDate[d];
-          if (ev.status !== "rescheduled") return;
-          const t = timesForReschedule(ev);
-          const newDate = ev.new_date || d;
+          if (!ev.new_date) return;
+          const t = timesForMove(ev);
+          const newDate = ev.new_date;
           sessions.push({
             date: newDate, start: t.start, end: t.end, minutes: t.minutes,
             endMs: nsSessionEndMs(newDate, t.end),
@@ -1260,10 +1281,13 @@
 
         const active = sessions.slice(0, TARGET_SESSIONS).map((s, idx) => Object.assign({}, s, { no: idx + 1 }));
 
-        let cancelCount = 0, rescheduleCount = 0;
+        let preCount = 0, sameDayCount = 0, movedCount = 0, cancelCount = 0;
         Object.keys(evByDate).forEach((d) => {
-          if (evByDate[d].status === "same_day_cancel") { if (handledDates[d]) cancelCount++; }
-          else if (evByDate[d].status === "rescheduled") rescheduleCount++;
+          const ev = evByDate[d];
+          if (ev.status === "rescheduled") preCount++;
+          else if (ev.status === "same_day_cancel") sameDayCount++;
+          if (ev.new_date) movedCount++; // 변경 날짜가 있으면 회기 1개로 반영(이동)
+          else if (handledDates[d]) cancelCount++; // 변경 날짜가 없으면 그 날 회기 취소
         });
 
         const byDate = {}, byOrigDate = {};
@@ -1299,8 +1323,11 @@
         base.completedHours = completedHours;
         base.remainingSessions = Math.max(0, TARGET_SESSIONS - completed);
         base.remainingHours = Math.max(0, Math.round((TARGET_HOURS - completedHours) * 100) / 100);
+        base.preCount = preCount;
+        base.sameDayCount = sameDayCount;
+        base.movedCount = movedCount;
         base.cancelCount = cancelCount;
-        base.rescheduleCount = rescheduleCount;
+        base.rescheduleCount = preCount;
         base.incomplete = sessions.length < TARGET_SESSIONS;
         base.overflowYear = overflowYear;
         base.overflowWarning = overflowWarning;
@@ -1339,10 +1366,10 @@
 
       function formatClock(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
 
-      function computeDeadlineMs(child, origDate, newDate, newStartTime, status) {
+      function computeDeadlineMs(child, origDate, newDate, newStartTime) {
         const origStart = child.start_time || "00:00";
         const origMs = parseLocalMs(origDate, origStart);
-        if (status === "rescheduled" && newDate) {
+        if (newDate) {
           const newMs = parseLocalMs(newDate, newStartTime || origStart);
           return Math.min(origMs, newMs);
         }
@@ -1669,10 +1696,8 @@
         const end = h("div", "pc-end");
         end.appendChild(document.createTextNode("예상 종료일"));
         end.appendChild(h("strong", null, sum.endDate || "—"));
-        const notes = [];
-        if (sum.cancelCount > 0) notes.push("당일취소 " + sum.cancelCount + "건");
-        if (sum.rescheduleCount > 0) notes.push("일정변동 " + sum.rescheduleCount + "건");
-        end.appendChild(h("span", "pc-note", "※ 일정변동·취소 반영 자동 계산" + (notes.length ? " (" + notes.join(" · ") + ")" : "")));
+        const countText = nsEventCountText(sum);
+        end.appendChild(h("span", "pc-note", "※ 사전·당일 변동·취소 반영 자동 계산" + (countText ? " (" + countText + ")" : "")));
         box.appendChild(end);
 
         if (sum.startWasMissing) {
@@ -1738,12 +1763,15 @@
           }
           cell.appendChild(dayHead);
 
+          const isChangeEv = ev && (ev.status === "rescheduled" || ev.status === "same_day_cancel");
           if (ev) {
             const ownerCls = ev.reason_owner === "child" ? "child" : "nolsaver";
+            const isSameDay = ev.status === "same_day_cancel";
+            if (isSameDay) cell.classList.add("is-sameday");
             cell.classList.add(ev.reason_owner === "child" ? "is-child" : "is-nolsaver");
-            cell.appendChild(h("div", "cal-pill " + ownerCls,
-              "[" + OWNER_SHORT[ev.reason_owner || "nolsaver"] + "] " + STATUS_LABEL[ev.status]));
-            if (ev.status === "rescheduled") {
+            cell.appendChild(h("div", "cal-pill " + ownerCls + (isSameDay ? " sameday" : ""),
+              "[" + OWNER_SHORT[ev.reason_owner || "nolsaver"] + "] " + (STATUS_SHORT[ev.status] || ev.status)));
+            if (isChangeEv) {
               const movedOut = origSessions.find((s) => s.date !== dateStr);
               if (movedOut) {
                 cell.appendChild(h("div", "cal-pill " + ownerCls,
@@ -1757,7 +1785,7 @@
           }
 
           daySessions.forEach((s) => {
-            if (ev && ev.status === "rescheduled" && s.origDate === dateStr && s.date === dateStr) return;
+            if (isChangeEv && s.origDate === dateStr && s.date === dateStr) return;
             const isMovedIn = s.moved || !s.regular;
             if (isMovedIn) {
               if (!ev) cell.classList.add("is-moved-target");
@@ -1969,7 +1997,7 @@
           .sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)) || String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
 
         if (changeEvents.length === 0) {
-          wrap.appendChild(h("p", "subtitle", "아직 기록된 일정 변동이나 당일 취소가 없습니다."));
+          wrap.appendChild(h("p", "subtitle", "아직 기록된 사전·당일 일정 변동 및 취소가 없습니다."));
           return;
         }
 
@@ -1986,10 +2014,12 @@
           main.appendChild(top);
 
           const lines = [];
-          if (e.status === "rescheduled" && e.new_date) {
+          if (e.new_date) {
             let mt = "변경일: " + e.new_date;
             if (e.new_time) mt += " " + e.new_time + "~" + (e.new_end_time || "");
             lines.push(mt);
+          } else {
+            lines.push("변경일 없음 (취소)");
           }
           if (e.reason_text) lines.push("사유: " + e.reason_text);
           lines.push("보고 시각: " + formatIso(e.reported_at));
@@ -2137,7 +2167,9 @@
         const t = $("evType").value;
         const isChange = t === "rescheduled" || t === "same_day_cancel";
         $("evChangeFields").style.display = isChange ? "grid" : "none";
-        $("evRescheduleFields").style.display = t === "rescheduled" ? "grid" : "none";
+        $("evRescheduleFields").style.display = isChange ? "grid" : "none";
+        const tip = $("evSameDayTip");
+        if (tip) tip.style.display = t === "same_day_cancel" ? "block" : "none";
         updateReportStatusPreview();
       }
 
@@ -2152,7 +2184,7 @@
         const existing = activeEventCtx.ev;
         const newDate = $("evNewDate").value;
         const newStart = $("evNewStart").value;
-        const deadlineMs = computeDeadlineMs(activeEventCtx.child, activeEventCtx.dateStr, newDate, newStart, status);
+        const deadlineMs = computeDeadlineMs(activeEventCtx.child, activeEventCtx.dateStr, newDate, newStart);
         const refMs = (existing && existing.reported_at) ? new Date(existing.reported_at).getTime() : Date.now();
         const missed = refMs > deadlineMs;
 
@@ -2239,10 +2271,12 @@
         const ov = $("evMissedOverride").value;
 
         let newDate = null, newTime = null, newEnd = null;
-        if (status === "rescheduled") {
+        if (status === "rescheduled" || status === "same_day_cancel") {
           newDate = $("evNewDate").value || null;
-          newTime = $("evNewStart").value || child.start_time || null;
-          newEnd = $("evNewEnd").value || child.end_time || null;
+          if (newDate) {
+            newTime = $("evNewStart").value || child.start_time || null;
+            newEnd = $("evNewEnd").value || child.end_time || null;
+          }
         }
 
         const payload = {
@@ -2319,7 +2353,7 @@
         }
         const perSession = sum.sessions.length ? sum.sessions[0].minutes / 60 : 0;
         const totalHours = sum.sessions.reduce((a, s) => a + (s.minutes || 0), 0) / 60;
-        let txt = "※ 40회기 자동 계산: 회당 " + nsFormatHours(perSession) + " × 40회기 = " + nsFormatHours(totalHours) + " · 일정변동·당일취소가 생기면 자동으로 다시 계산돼요.";
+        let txt = "※ 40회기 자동 계산: 회당 " + nsFormatHours(perSession) + " × 40회기 = " + nsFormatHours(totalHours) + " · 사전·당일 일정 변동·취소가 생기면 자동으로 다시 계산돼요.";
         if (extraNote) txt += " " + extraNote;
         if (sum.startWasMissing) txt += " (시작일 미입력 → " + sum.startDate + " 기준)";
         if (sum.overflowWarning) txt += " " + sum.overflowWarning;
@@ -2357,8 +2391,8 @@
         const startDateRaw = val("editStartDate") || null;
         const events = editingChildId ? state.events.filter((e) => e.child_id === editingChildId) : [];
         const sum = nsCalcSchedule({ start_date: startDateRaw, created_at: prev ? prev.created_at : null, weekday: weekdays, start_time: startTime, end_time: endTime }, events, Date.now(), nsKstTodayStr(Date.now()));
-        const evCount = sum.ok ? (sum.cancelCount + sum.rescheduleCount) : 0;
-        const hh = nsFormHint(sum, evCount > 0 ? "(이 아동 기록 반영: 일정변동 " + sum.rescheduleCount + "건 · 당일취소 " + sum.cancelCount + "건)" : "");
+        const evCount = sum.ok ? (sum.preCount + sum.sameDayCount) : 0;
+        const hh = nsFormHint(sum, evCount > 0 ? "(이 아동 기록 반영: " + nsEventCountText(sum) + ")" : "");
         hint.className = hh.cls;
         hint.textContent = hh.text;
         endInput.value = sum.ok ? (sum.endDate || "") : "";

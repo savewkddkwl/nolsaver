@@ -18,8 +18,9 @@
 
 ## 테이블 / 규칙 (supabase-setup.sql)
 - `children`: id, name, teacher_name, weekday(int[], 0=일…6=토), start_time, end_time, note, start_date, end_date, contract_change_needed, prev_schedule_summary, created_at, updated_at
-- `schedule_events`: id, child_id, event_date, status('rescheduled'|'same_day_cancel'), reason_owner('nolsaver'|'child'), reason_text, new_date, new_time, new_end_time, reported_at, is_late_report, late_override('ok'|'missed'|null), created_by_role('sharer'|'admin'), created_at, updated_at — (child_id, event_date) 유니크
-  - BEFORE INSERT/UPDATE 트리거가 보고누락 자동 판정: 원래 일정·변경 일정 중 더 빠른 날짜의 수업 시작 시각(KST)을 지나 `reported_at`이 기록되면 `is_late_report = true`. `late_override='ok'/'missed'`가 있으면 그 값을 우선.
+- `schedule_events`: id, child_id, event_date, status('rescheduled'=사전 일정 변동 및 취소 | 'same_day_cancel'=당일 일정 변동 및 취소), reason_owner('nolsaver'|'child'), reason_text, new_date, new_time, new_end_time, reported_at, is_late_report, late_override('ok'|'missed'|null), created_by_role('sharer'|'admin'), created_at, updated_at — (child_id, event_date) 유니크
+  - 두 상태 모두 `new_date`(변경 날짜)를 가질 수 있다(보강이 있으면 입력, 그냥 취소면 비움).
+  - BEFORE INSERT/UPDATE 트리거가 보고누락 자동 판정: 상태와 무관하게 `new_date`가 있으면 원래 일정·변경 일정 중 더 빠른 날짜의 수업 시작 시각(KST)을, 없으면 원래 일정 시작 시각을 기준으로 `reported_at`이 지나 기록되면 `is_late_report = true`. `late_override='ok'/'missed'`가 있으면 그 값을 우선.
 - `alerts`: id, child_id, message, resolved, created_at — 정기일정 수정 시 생성, '계약서 반영 완료'로 resolved
 - `settings`: key/value — missed_limit=5, missed_warn=4, nolsaver_limit=null, child_limit=null, memo=''
 - `admin_config`: 관리자 PIN SHA-256 해시 전용 비공개 테이블 (anon 접근 불가, RLS 정책 없음)
@@ -27,11 +28,21 @@
 - RLS: 공개 4개 테이블에 anon select/insert/update/delete 정책. Realtime publication에 4개 테이블 등록 + replica identity full.
 - 앱은 Realtime 구독 + 15초 폴링(화면이 보일 때만) + 저장 직후 재조회로 동기화.
 
-## 40회기 · 80시간 자동 계산 (2026-12-28 추가)
+## 사전·당일 일정 변동 및 취소 (2026-12-28 수정)
+- 날짜 모달의 구분 선택지 두 가지:
+  1. `사전 일정 변동 및 취소` (DB `status = 'rescheduled'`)
+  2. `당일 일정 변동 및 취소` (DB `status = 'same_day_cancel'`) — 당일 취소를 지양하라는 취지를 위해 달력에서 노란 점선 테두리·노란 배지(`당일 변동·취소`)로 구분하고, 선택 시 "당일 변동·취소는 가급적 사전에 알려 주세요" 안내 팁을 표시한다.
+- **두 선택지 모두** `변경할 날짜·시간`(`new_date`, `new_time`, `new_end_time`) 입력칸이 표시되고 입력할 수 있다("변경할 날짜·시간 (보강이 있으면 입력, 그냥 취소면 비워 두세요)"). 당일 선택지라도 보강 일정이 있으면 날짜·시간을 저장한다.
+- 화면 표시 문구: 달력 배지 `[교사/아동] 사전 변동·취소` / `[교사/아동] 당일 변동·취소`, 변동 내역·읽기 전용 요약은 `사전 일정 변동 및 취소` / `당일 일정 변동 및 취소`.
+- 보고누락 트리거(`schedule_events_before_write`): 상태와 무관하게 `new_date`가 있으면 원래 수업 시작 시각과 변경 수업 시작 시각 중 **더 빠른 쪽**이 보고 마감, `new_date`가 비어 있으면 원래 수업 시작 시각이 마감.
+
+## 40회기 · 80시간 자동 계산 (2026-12-28 추가 · 사전·당일 규칙 통일)
 - 기준: `TARGET_SESSIONS = 40`, `TARGET_HOURS = 80` — `index.html`·`admin.html`의 `nsCalcSchedule` 블록에 같은 로직·같은 상수로 들어 있음(두 파일의 계산 블록은 동일).
 - 적용 시작일 + 정기 요일(`weekday[]`) + 시작·종료 시간으로 회기를 만들고 `schedule_events`를 반영한 뒤 날짜순 정렬해서 **40번째 회기의 날짜**를 적용 종료일(예상 종료일)로 계산한다.
-  - `same_day_cancel`(당일취소): 그 날 회기를 제외 → 뒤의 회기가 1회씩 밀려 40회기 종료일이 자동으로 뒤로 밀림.
-  - `rescheduled`(일정변동): 원래 날짜 회기를 `new_date`·`new_time`~`new_end_time` 회기로 옮긴 1회기로 계산(시간 미입력 시 정기 시간/정기 시간 길이 유지). 정기 요일이 아닌 날에 기록한 일정변동도 보강 회기로 1회기 반영.
+  - `rescheduled`(사전) · `same_day_cancel`(당일) **두 상태 모두 같은 규칙**:
+    - `new_date`가 있으면 원래 날짜 회기를 `new_date`·`new_time`~`new_end_time` 회기로 옮긴 **1회기**로 계산(시간 미입력 시 정기 시간/정기 시간 길이 유지). 정기 요일이 아닌 날에 기록했어도 `new_date`가 있으면 보강 회기 1회기로 반영.
+    - `new_date`가 비어 있으면 그 날 회기를 **취소(0회기·0시간)**로 제외 → 뒤의 회기가 1회씩 밀려 40회기 종료일이 자동으로 뒤로 밀림.
+  - 진행 현황 카드의 반영 건수 문구: `사전 변동·취소 N건 · 당일 변동·취소 M건 / 일정 변경 X건 · 취소 Y건` (`nsEventCountText`).
   - 시작일부터 최대 500일(약 2년)까지 탐색하고, 40회기를 다 못 채우면 `incomplete` 경고를 표시한다.
 - 적용 시작일이 비어 있는 기존 레코드는 등록일(`created_at`의 KST 날짜) 기준으로 계산하고 화면에 안내한다. 등록·수정 폼은 시작일을 오늘(KST)로 미리 채운다.
 - **적용 종료일 입력칸은 자동 계산 값 전용(`readonly`)** — 두 화면의 아동 등록/수정 폼에서 시작일·요일·시간을 바꾸면 바로 다시 계산되어 미리 채워지고, 저장 시 `children.end_date`에도 그 값이 저장된다. 수동 입력은 없다.
