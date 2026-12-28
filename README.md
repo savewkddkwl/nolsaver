@@ -13,16 +13,16 @@
 - secret key / service_role 키는 HTML에 넣지 않음
 
 ## 권한 (공유자 / 관리자 / 놀세이버 로그인)
-- 공유자 화면(`index.html`): **아동 정기 일정 새로 등록**(상단 '＋ 새 아동 정기 일정 등록' → `children` insert), **날짜별 변동·당일취소·추가 일정 새로 기록**(아직 기록 없는 날짜만 → `schedule_events` insert, `created_by_role='sharer'`). 새 기록을 넣으면 40회기 자동 종료일을 맞추기 위해 해당 아동의 `children.end_date`만 update한다.
+- 공유자 화면(`index.html`): **아동 정기 일정 새로 등록**(상단 '＋ 새 아동 정기 일정 등록' → `children` insert), **날짜별 변동·당일취소·추가 일정 새로 기록**(어느 날짜든 `schedule_events` insert, `created_by_role='sharer'`; 같은 날짜에 기존 기록·정기 수업이 있어도 새 기록은 항상 새 행으로 추가). 새 기록을 넣으면 40회기 자동 종료일을 맞추기 위해 해당 아동의 `children.end_date`만 update한다.
   - **놀세이버 로그인 (2026-12-28 추가)**: 상단 안내 배너 아래 `👤 놀세이버 로그인 (본인 기록 수정)` 버튼 → 등록된 아동의 `teacher_name` 목록에서 고르거나 직접 입력 → `teacher_pin_is_set(name)`으로 확인해, 처음이면 "처음 로그인하시네요! 본인 확인용 4자리 이상 PIN을 설정해 주세요."와 함께 `teacher_set_pin`으로 최초 설정, 이미 있으면 "본인 PIN을 입력해 주세요." → `teacher_check_pin` 검증 후 로그인.
   - 로그인 상태는 `localStorage`의 `ns_teacher_name`(이름만 저장, **PIN 원문 미저장**)으로 유지되며, 새로고침해도 이어서 수정 가능(`로그아웃` 버튼으로 해제). 상단에 `👤 {이름}님 로그인됨 (본인 기록 수정 가능)` 표시.
-  - **권한 규칙**: 로그인 안 한 상태에서는 기존처럼 새 등록만 가능하고 이미 등록된 기록은 읽기 전용(안내 문구 "본인 기록을 수정하려면 위에서 놀세이버 로그인을 해 주세요"). `{이름}`으로 로그인하면 `child.teacher_name === 로그인 이름`인 담당 아동의 기존 날짜별 기록(`extra`·`rescheduled`·`same_day_cancel`)을 열었을 때 **수정 폼 + `수정 저장` + `기록 삭제`**(두 번 누르면 삭제) 가능. 다른 놀세이버 담당 아동의 기록은 읽기 전용("이 기록은 {담당선생님}님 본인 또는 관리자만 수정할 수 있어요"). 아동 정기 일정 수정·삭제는 계속 관리자 화면 전용.
+  - **권한 규칙**: 로그인 안 한 상태에서는 기존처럼 새 등록만 가능하고 이미 등록된 기록은 읽기 전용(안내 문구 "본인 기록을 수정하려면 위에서 놀세이버 로그인을 해 주세요"). `{이름}`으로 로그인하면 `child.teacher_name === 로그인 이름`인 담당 아동의 기존 날짜별 기록(`extra`·`rescheduled`·`same_day_cancel`, 다른 날짜에서 옮겨 온 보강일 포함)을 열었을 때 **수정 폼 + `수정 저장` + `기록 삭제`**(두 번 누르면 삭제) 가능 — 이미 변경된 일정도 날짜·시간·구분·사유를 다시 변경할 수 있다. 다른 놀세이버 담당 아동의 기록은 읽기 전용("이 기록은 {담당선생님}님 본인 또는 관리자만 수정할 수 있어요"). 아동 정기 일정 수정·삭제는 계속 관리자 화면 전용.
 - 관리자 화면(`admin.html`, PIN 잠금): 아동 정기 일정 등록·수정·삭제(정기일정 수정 시 '계약서 변경 필요' 알림), 공유자가 등록한 것을 포함한 날짜별 변동·취소·추가 일정 기록 수정·삭제, 보고누락 판정 수동 조정, 계약서 반영 완료 처리, 기준 설정. **기준 설정 탭 하단 `🔑 놀세이버 PIN 초기화`**(놀세이버 이름 + 관리자 비밀번호 → `admin_check_pin` 확인 후 `admin_reset_teacher_pin`으로 해당 PIN 삭제 → 선생님이 다음 로그인 때 새 PIN 재설정).
 - DB(RLS)는 기존 공개 4개 테이블 anon select/insert/update/delete 정책 그대로 — 권한 구분은 화면(PIN 잠금 + 놀세이버 로그인 + 수정·삭제 UI 제한)에서 함. `teacher_pins`는 anon 직접 접근 불가(권한 회수 + RLS 정책 없음), RPC로만 확인·설정.
 
 ## 테이블 / 규칙 (supabase-setup.sql)
 - `children`: id, name, teacher_name, weekday(int[], 0=일…6=토), start_time, end_time, note, start_date, end_date, contract_change_needed, prev_schedule_summary, created_at, updated_at
-- `schedule_events`: id, child_id, event_date, status('rescheduled'=사전 일정 변동 및 취소 | 'same_day_cancel'=당일 일정 변동 및 취소 | 'extra'=추가 일정(새 회기)), reason_owner('nolsaver'|'child'), reason_text, new_date, new_time, new_end_time, reported_at, is_late_report, late_override('ok'|'missed'|null), created_by_role('sharer'|'admin'), created_at, updated_at — (child_id, event_date) 유니크
+- `schedule_events`: id, child_id, event_date, status('rescheduled'=사전 일정 변동 및 취소 | 'same_day_cancel'=당일 일정 변동 및 취소 | 'extra'=추가 일정(새 회기)), reason_owner('nolsaver'|'child'), reason_text, new_date, new_time, new_end_time, reported_at, is_late_report, late_override('ok'|'missed'|null), created_by_role('sharer'|'admin'), created_at, updated_at — **같은 날짜에 여러 건 허용**((child_id, event_date) 유니크 제약 `schedule_events_child_date_key` 제거, 2026-12-28; 조회용 인덱스 `idx_schedule_events_child_date`)
   - 변동·취소 두 상태 모두 `new_date`(변경 날짜)를 가질 수 있다(보강이 있으면 입력, 그냥 취소면 비움).
   - `extra`(추가 일정, 2026-12-28 추가): `reason_owner='nolsaver'`, `new_date=null`, `new_time`=시작·`new_end_time`=종료(기본값은 아동 정기 시작·종료 시간), `reason_text`=메모. status CHECK 제약에 `'extra'` 포함.
   - BEFORE INSERT/UPDATE 트리거가 보고누락 자동 판정: 변동·취소(`rescheduled`·`same_day_cancel`)는 `new_date`가 있으면 원래 일정·변경 일정 중 더 빠른 날짜의 수업 시작 시각(KST)을, 없으면 원래 일정 시작 시각을 기준으로 `reported_at`이 지나 기록되면 `is_late_report = true`. **`extra`(추가 일정·새 회기)는 해당 날짜(`event_date`)의 추가 수업 시작 시각(`new_time`, 비어 있으면 정기 `start_time`)을 기준으로 `reported_at`이 지나 기록되면 `is_late_report = true`.** `late_override='ok'/'missed'`가 있으면 그 값을 우선한다.
@@ -44,11 +44,23 @@
 - 보고누락 트리거(`schedule_events_before_write`): 상태와 무관하게 `new_date`가 있으면 원래 수업 시작 시각과 변경 수업 시작 시각 중 **더 빠른 쪽**이 보고 마감, `new_date`가 비어 있으면 원래 수업 시작 시각이 마감.
 
 ## 추가 일정(새 회기) — 2026-12-28 추가
-- 달력에서 **빈 날짜(정기 수업도 없고 기존 기록도 없는 날)를 클릭**하면 구분 선택지가 `추가 일정 (새 회기)`로 기본 선택된다(정기 수업 요일이면 기존처럼 `사전 일정 변동 및 취소` 기본, 빈 날짜에서도 사전/당일 변동·취소 선택 가능).
+- `1. 새 일정 추가하기`로 들어오면 구분은 `추가 일정 (새 회기)`로 고정된다(정기 요일이어도 동일).
 - `추가 일정 (새 회기)` 선택 시 사유 주체·변경 날짜 입력칸은 숨기고 **시작 시간·종료 시간**(기본값: 아동 정기 `start_time`/`end_time`)과 **메모(선택)**만 표시. 저장 값: `status='extra'`, `reason_owner='nolsaver'`, `new_date=null`, `new_time`=시작, `new_end_time`=종료, `reason_text`=메모. 모달의 보고누락 예고 배너는 다른 구분과 동일하게 **추가 수업 시작 시각(기준 시간) 기준으로 `정상 보고`/`보고누락` 여부를 실시간 표시**한다(기준 시간이 지나 등록하면 보고누락). 힌트 문구: "추가 일정은 40회기 계산에 1회기로 포함되고, 변동(교사·아동 사유) 카운트에는 집계되지 않아요. 수업 시작 시각 이후 등록하면 보고누락으로 집계돼요."
-- `nsCalcSchedule`(두 화면 동일 블록): `extra` 이벤트는 `event_date`에 `new_time || child.start_time` ~ `new_end_time || child.end_time`으로 **유효 회기 1회**를 더한다(정기 요일 여부와 무관). 날짜순 정렬 후 40회기 계산에 포함되어 추가 일정을 넣으면 **예상 종료일이 1회기 앞당겨짐**. `extraCount`로 따로 세며 교사사유/아동사유/사전/당일/일정 변경/취소 카운트와 상단 통계 카드·전체 현황 표의 **변동 카운트에서는 제외**된다. 단, `extra` 중 `is_late_report=true`인 건은 **보고누락 카운트(상단 통계 카드 `보고누락` + 놀세이버 표 `보고누락` 열 + 상태 배지 판정)**에 포함된다.
+- `nsCalcSchedule`(두 화면 동일 블록): 같은 날짜에 여러 기록이 있을 수 있어 `event_date`별로 **배열**로 모은다. `extra` 이벤트는 각각 `event_date`에 `new_time || child.start_time` ~ `new_end_time || child.end_time`으로 **유효 회기 1회**를 더한다(정기 요일 여부와 무관, 같은 날 정기 수업 2h + 추가 일정 2h = 2회기·4시간, 추가 일정 2건이면 2회기). 날짜순 정렬 후 40회기 계산에 포함되어 추가 일정을 넣으면 **예상 종료일이 1회기 앞당겨짐**. `extraCount`로 따로 세며 교사사유/아동사유/사전/당일/일정 변경/취소 카운트와 상단 통계 카드·전체 현황 표의 **변동 카운트에서는 제외**된다. 단, `extra` 중 `is_late_report=true`인 건은 **보고누락 카운트(상단 통계 카드 `보고누락` + 놀세이버 표 `보고누락` 열 + 상태 배지 판정)**에 포함된다.
 - 달력 날짜 칸: 청록/에메랄드 계열 `+추가 HH:MM~HH:MM` 배지(+ 메모), 회차 배지(`N회`), 범례에 `추가 일정` 추가. **`extra` 중 `is_late_report=true`인 건은 다른 구분과 똑같이 빨간 `보고누락` 배지를 표시**한다. 변동 내역 탭: `[추가 일정] YYYY-MM-DD HH:MM~HH:MM (메모)` 형식으로 표시하고 보고누락이면 `보고누락` 칩을 붙인다. 진행 카드 문구에 `추가 일정 N건 포함` 표시.
 - 저장·수정·삭제 후 `children.end_date`도 자동 동기화.
+
+## 날짜 클릭 메뉴 — 1. 새 일정 추가하기 / 2. 기존 일정 변경하기 (2026-12-28 추가)
+- 달력에서 어떤 날짜를 눌러도(기존 일정·기록 유무와 무관) 모달 맨 위에 두 선택 버튼이 먼저 뜬다:
+  1. `1. 새 일정 추가하기` — 항상 `status='extra'` **새 행 INSERT 폼**(시작 시간·종료 시간 기본값=아동 정기 시간, 메모, 실시간 보고누락 예고 배너). 같은 날 정기 수업·다른 기록이 있어도 덮어쓰지 않고 추가된다. 그 날 기존 일정이 있으면 `이 날짜의 기존 일정: HH:MM~HH:MM (N회기)` 안내와 시간 겹침 경고(`evAddNote`)를 표시한다(안내만, 저장은 그대로 가능).
+  2. `2. 기존 일정 변경하기` — 그 날짜의 항목 목록(`evPickList`):
+     - ① 그 날짜의 **정기 수업**(정기 요일이고 아직 그 `event_date`에 변동·취소 기록이 없는 경우) → 누르면 `사전 일정 변동 및 취소`/`당일 일정 변동 및 취소` **새 등록 폼**(insert)
+     - ② 그 날짜의 기존 등록 기록(`event_date === 날짜`인 `rescheduled`·`same_day_cancel`·`extra`)
+     - ③ 다른 날짜에서 옮겨 온 보강일(`new_date === 날짜`, `event_date !== 날짜`) → `MM/DD에서 옮겨 온 보강 일정 · HH:MM~HH:MM`로 표시, 눌러서 **다시 변경** 가능
+     - 항목이 없으면 `이 날짜에는 변경할 기존 일정이 없어요. 위에서 1. 새 일정 추가하기를 눌러 주세요.` 안내
+  - 기존 기록을 누르면: 관리자 화면은 바로 수정 폼 + `수정 저장` + `기록 삭제`. 공유자 화면은 본인 놀세이버 로그인 상태면 수정 폼 + `수정 저장` + `기록 삭제`, 아니면 읽기 전용 요약 + 안내문.
+- 수정·삭제는 항상 `schedule_events.id` 기준(`update(...).eq("id", ...)`, `delete().eq("id", ...)`). `child_id + event_date`로 덮어쓰던 `23505` 폴백/안내는 제거했다.
+- 달력 칸은 같은 날짜의 여러 기록·회기를 모두 배지로 표시한다(예: `1회 2회` + `17:30~19:30` + `+추가 19:30~21:30`).
 
 ## 전체 현황 표 — 사전/당일 카운트 (2026-12-28 수정)
 - **놀세이버별 일정 변동 현황** 열: `놀세이버 | 교사사유 | 사전 | 당일 | 보고누락 | 상태`

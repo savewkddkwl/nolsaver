@@ -38,9 +38,13 @@ create table if not exists public.schedule_events (
   late_override text check (late_override in ('ok', 'missed')),
   created_by_role text not null default 'sharer' check (created_by_role in ('sharer', 'admin')),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  constraint schedule_events_child_date_key unique (child_id, event_date)
+  updated_at timestamptz not null default now()
 );
+
+-- 같은 날짜에 여러 일정(정기 수업 + 추가 일정 = 2회기, 추가 일정 2건 등)을 기록할 수 있도록
+-- (child_id, event_date) 유니크 제약을 두지 않는다. 기존 DB에 남아 있으면 제거하고 조회용 인덱스만 둔다.
+alter table public.schedule_events drop constraint if exists schedule_events_child_date_key;
+create index if not exists idx_schedule_events_child_date on public.schedule_events(child_id, event_date);
 
 -- 기존 DB용 마이그레이션: status CHECK 제약에 'extra' 추가 (여러 번 실행해도 안전)
 alter table public.schedule_events drop constraint if exists schedule_events_status_check;

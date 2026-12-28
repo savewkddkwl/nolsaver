@@ -641,6 +641,26 @@
 
     .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
 
+    .ev-menu-list { display: flex; flex-direction: column; gap: 8px; }
+    .ev-menu-btn { width: 100%; text-align: left; padding: 15px 16px; font-size: 15px; }
+    .ev-menu-btn.ev-menu-secondary { background: var(--surface-2); color: var(--ink); border: 1.5px solid var(--primary); }
+    .ev-pick-list { display: flex; flex-direction: column; gap: 8px; }
+    .ev-pick-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; text-align: left; cursor: pointer;
+      background: var(--bg); border: 1px solid var(--line); border-radius: 11px;
+      padding: 10px 12px; font-family: inherit; color: var(--ink);
+    }
+    .ev-pick-item:hover { border-color: var(--primary); background: var(--primary-soft); }
+    .ev-pick-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .ev-pick-title { font-size: 13.5px; font-weight: 800; line-height: 1.35; word-break: keep-all; }
+    .ev-pick-sub { font-size: 12px; color: var(--ink-muted); font-weight: 600; line-height: 1.4; word-break: break-word; }
+    .ev-pick-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+    .ev-pick-arrow { font-size: 18px; color: var(--ink-muted); font-weight: 800; }
+    .ev-fixed-type { border: 1px dashed var(--extra-border); background: var(--extra-soft); color: var(--extra); border-radius: 10px; padding: 10px 11px; font-size: 14px; font-weight: 800; }
+    .ev-note { border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 700; line-height: 1.45; background: var(--primary-soft); color: var(--primary); }
+    .ev-note.warn { background: var(--contract-bg); border: 1.5px solid var(--contract-border); color: var(--contract); }
+
     .role-notice {
       background: var(--primary-soft);
       border: 1.5px solid var(--primary);
@@ -859,7 +879,7 @@
         </div>
 
         <div id="calendarWrap"></div>
-        <p class="hint-text">날짜를 누르면 사전·당일 일정 변동·취소나 <strong>추가 일정(새 회기)</strong>을 새로 기록할 수 있어요. 빈 날짜를 누르면 추가 일정이 기본으로 선택돼요. 본인 기록은 놀세이버 로그인 후 수정·삭제할 수 있고, 정기 일정 변경은 관리자 화면에서 해요.</p>
+        <p class="hint-text">날짜를 누르면 <strong>1. 새 일정 추가하기</strong>(추가 일정·새 회기)와 <strong>2. 기존 일정 변경하기</strong>(정기 수업의 사전·당일 변동·취소 등록 / 이미 등록한 기록·옮겨 온 보강일 다시 변경) 중에서 고를 수 있어요. 같은 날에 이미 일정이 있어도 새 일정을 추가할 수 있고, 본인 기록은 놀세이버 로그인 후 수정·삭제할 수 있으며, 정기 일정 변경은 관리자 화면에서 해요.</p>
       </div>
     </section>
 
@@ -909,17 +929,34 @@
     </section>
   </div>
 
-  <!-- 날짜 클릭: 새 일정(추가 일정·변동·취소) 입력 / 본인 기록 수정·삭제 -->
+  <!-- 날짜 클릭: 1. 새 일정 추가하기 / 2. 기존 일정 변경하기 -->
   <div class="modal-backdrop" id="eventModal" role="dialog" aria-modal="true">
     <div class="modal">
       <h3 id="eventModalTitle">일정 상태 · 변동 기록</h3>
       <p id="eventModalSub"></p>
 
+      <!-- 1단계: 메뉴 -->
+      <div id="evMenuStep" class="ev-step">
+        <p class="hint-text" id="evMenuHint" style="margin:0 0 10px;">이 날짜에 어떤 작업을 할까요?</p>
+        <div class="ev-menu-list">
+          <button type="button" class="primary-btn ev-menu-btn" id="evAddNewBtn">1. 새 일정 추가하기</button>
+          <button type="button" class="primary-btn ev-menu-btn ev-menu-secondary" id="evChangeExistingBtn">2. 기존 일정 변경하기</button>
+        </div>
+      </div>
+
+      <!-- 2단계: 기존 일정 목록 -->
+      <div id="evPickStep" class="ev-step" style="display:none;">
+        <p class="hint-text" id="evPickHint" style="margin:0 0 10px;">이 날짜의 정기 수업과 등록된 기록이에요. 변경할 항목을 눌러 주세요.</p>
+        <div id="evPickList" class="ev-pick-list"></div>
+        <div id="evPickEmpty" class="empty-state" style="display:none; padding:18px 8px;">이 날짜에는 변경할 기존 일정이 없어요. 위에서 <strong>1. 새 일정 추가하기</strong>를 눌러 주세요.</div>
+      </div>
+
       <div id="evExistingBox" class="readonly-box" style="display:none;"></div>
 
+      <!-- 폼 (새 일정 추가 / 기존 일정 변경) -->
       <div id="evFormFields" class="form-grid">
-        <p class="hint-text" id="evFormHint" style="margin:0 0 2px;">아직 기록이 없는 날짜예요. 일정을 새로 등록하면 바로 반영돼요.</p>
-        <label class="field">
+        <p class="hint-text" id="evFormHint" style="margin:0 0 2px;"></p>
+        <label class="field" id="evTypeField">
           구분
           <select id="evType">
             <option value="extra">추가 일정 (새 회기)</option>
@@ -927,9 +964,11 @@
             <option value="same_day_cancel">당일 일정 변동 및 취소</option>
           </select>
         </label>
+        <div id="evFixedType" class="ev-fixed-type" style="display:none;">추가 일정 (새 회기)</div>
 
         <div id="evExtraFields" class="form-grid">
-          <p class="hint-text" style="margin:0;">정기 수업이 없는 빈 날짜에 새 회기를 추가해요. 추가 일정은 40회기 계산에 1회기로 포함되고, 변동(교사·아동 사유) 카운트에는 집계되지 않아요. 수업 시작 시각 이후 등록하면 보고누락으로 집계돼요.</p>
+          <p class="hint-text" style="margin:0;">정기 수업이나 다른 기록이 있는 날짜에도 새 회기를 추가할 수 있어요(예: 2회기·4시간). 추가 일정은 40회기 계산에 1회기로 포함되고, 변동(교사·아동 사유) 카운트에는 집계되지 않아요. 수업 시작 시각 이후 등록하면 보고누락으로 집계돼요.</p>
+          <div id="evAddNote" class="ev-note" style="display:none;"></div>
           <div class="form-row-2">
             <label class="field">
               시작 시간
@@ -942,7 +981,7 @@
           </div>
           <label class="field">
             메모 (선택)
-            <textarea id="evExtraMemo" rows="2" placeholder="예: 보강 회기, 추가 수업 등"></textarea>
+            <textarea id="evExtraMemo" rows="2" placeholder="예: 보강 회기, 2회기 추가 수업 등"></textarea>
           </label>
         </div>
 
@@ -983,6 +1022,7 @@
       </div>
 
       <div class="modal-actions">
+        <button type="button" class="secondary-btn" id="evBackBtn" style="display:none;">← 이전</button>
         <button type="button" class="danger-btn" id="evDeleteBtn" style="display:none;">기록 삭제</button>
         <button type="button" class="secondary-btn" id="evCloseBtn">닫기</button>
         <button type="button" class="primary-btn" id="evSaveBtn" style="flex:1">등록</button>
@@ -1230,6 +1270,7 @@
       //   · new_date가 있으면 그 날짜 회기(new_time~new_end_time, 시간 미입력 시 정기 시간·정기 시간 길이 유지)로 이동한 1회기
       //   · new_date가 비어 있으면 그 날 회기를 제외(취소, 0회기·0시간) → 뒤 회기가 1회씩 밀려 40회기 종료일이 뒤로 밀림
       // - 추가 일정(extra): event_date·new_time~new_end_time(미입력 시 정기 시작~정기 종료)으로 유효 회기 1회를 더한다.
+      //   같은 날짜에 여러 건(정기 수업 + 추가 일정 = 2회기, 추가 일정 2건 등)이 있을 수 있으며 각각 1회기로 집계한다.
       //   변동·취소 카운트(사전/당일/변경/취소)에는 넣지 않고, 날짜순 정렬 후 40회기 계산에만 포함한다.
       // - 날짜순 정렬 후 40번째 회기의 날짜가 예상 종료일
       function nsCalcSchedule(child, events, nowMs, fallbackToday) {
@@ -1253,13 +1294,19 @@
         if (!startDate || !nsParseDate(startDate)) { base.reason = "시작일 없음"; return base; }
         if (weekdays.length === 0) { base.reason = "정기 요일 없음"; return base; }
 
+        // 같은 날짜에 여러 기록(정기+추가, 추가 2건, 변동 기록 등)이 있을 수 있으므로 날짜별 배열로 모은다.
         const evByDate = {};
         const extraByDate = {};
         (events || []).forEach((e) => {
           if (!e || !e.event_date) return;
-          if (nsIsExtraStatus(e.status)) { extraByDate[e.event_date] = e; return; }
+          if (nsIsExtraStatus(e.status)) {
+            if (!extraByDate[e.event_date]) extraByDate[e.event_date] = [];
+            extraByDate[e.event_date].push(e);
+            return;
+          }
           if (!nsIsChangeStatus(e.status)) return;
-          evByDate[e.event_date] = e;
+          if (!evByDate[e.event_date]) evByDate[e.event_date] = [];
+          evByDate[e.event_date].push(e);
         });
 
         function timesForMove(ev) {
@@ -1283,15 +1330,19 @@
           const dow = pd.getUTCDay();
           if (!weekdays.includes(dow)) continue;
           handledDates[d] = true;
-          const ev = evByDate[d];
-          if (ev) {
-            if (!ev.new_date) continue; // 변경 날짜 없음 = 취소 → 그 날 회기 제외(뒤 회기가 밀림)
-            const t = timesForMove(ev);
-            const newDate = ev.new_date;
-            sessions.push({
-              date: newDate, start: t.start, end: t.end, minutes: t.minutes,
-              endMs: nsSessionEndMs(newDate, t.end),
-              origDate: d, moved: newDate !== d, regular: false, eventId: ev.id || null
+          const evs = evByDate[d] || [];
+          if (evs.length > 0) {
+            // 그 날짜에 변동·취소 기록이 있으면 원래 정기 회기는 기록으로 대체된다.
+            // new_date가 있는 기록은 각각 이동한 1회기, new_date가 없는 기록뿐이면 취소(0회기 → 뒤 회기가 밀림)
+            evs.forEach((ev) => {
+              if (!ev.new_date) return;
+              const t = timesForMove(ev);
+              const newDate = ev.new_date;
+              sessions.push({
+                date: newDate, start: t.start, end: t.end, minutes: t.minutes,
+                endMs: nsSessionEndMs(newDate, t.end),
+                origDate: d, moved: newDate !== d, regular: false, eventId: ev.id || null
+              });
             });
           } else {
             sessions.push({
@@ -1304,45 +1355,50 @@
         // 정기 요일이 아닌 날짜에 기록된 변동·취소 중 변경 날짜(new_date)가 있는 건(보강 회기)도 1회기로 반영
         Object.keys(evByDate).forEach((d) => {
           if (handledDates[d]) return;
-          const ev = evByDate[d];
-          if (!ev.new_date) return;
-          const t = timesForMove(ev);
-          const newDate = ev.new_date;
-          sessions.push({
-            date: newDate, start: t.start, end: t.end, minutes: t.minutes,
-            endMs: nsSessionEndMs(newDate, t.end),
-            origDate: d, moved: newDate !== d, regular: false, extra: true, eventId: ev.id || null
+          (evByDate[d] || []).forEach((ev) => {
+            if (!ev.new_date) return;
+            const t = timesForMove(ev);
+            const newDate = ev.new_date;
+            sessions.push({
+              date: newDate, start: t.start, end: t.end, minutes: t.minutes,
+              endMs: nsSessionEndMs(newDate, t.end),
+              origDate: d, moved: newDate !== d, regular: false, extra: true, eventId: ev.id || null
+            });
           });
         });
 
-        // 추가 일정(extra)은 해당 event_date에 유효 회기 1회로 더한다 (정기 요일 여부와 무관).
+        // 추가 일정(extra)은 해당 event_date에 유효 회기 1회로 더한다 (정기 요일 여부와 무관, 같은 날 여러 건 가능).
         Object.keys(extraByDate).forEach((d) => {
-          const ev = extraByDate[d];
-          const t = timesForExtra(ev);
-          sessions.push({
-            date: d, start: t.start, end: t.end, minutes: t.minutes,
-            endMs: nsSessionEndMs(d, t.end),
-            origDate: d, moved: false, regular: false, extra: true, isExtra: true, eventId: ev.id || null
+          (extraByDate[d] || []).forEach((ev) => {
+            const t = timesForExtra(ev);
+            sessions.push({
+              date: d, start: t.start, end: t.end, minutes: t.minutes,
+              endMs: nsSessionEndMs(d, t.end),
+              origDate: d, moved: false, regular: false, extra: true, isExtra: true, eventId: ev.id || null
+            });
           });
         });
 
         sessions.sort((a, b) =>
           String(a.date).localeCompare(String(b.date))
           || (nsTimeToMinutes(a.start) - nsTimeToMinutes(b.start))
+          || (a.regular === b.regular ? 0 : (a.regular ? -1 : 1))
           || String(a.origDate).localeCompare(String(b.origDate)));
 
         const active = sessions.slice(0, TARGET_SESSIONS).map((s, idx) => Object.assign({}, s, { no: idx + 1 }));
 
         let preCount = 0, sameDayCount = 0, movedCount = 0, cancelCount = 0;
         Object.keys(evByDate).forEach((d) => {
-          const ev = evByDate[d];
-          if (ev.status === "rescheduled") preCount++;
-          else if (ev.status === "same_day_cancel") sameDayCount++;
-          if (ev.new_date) movedCount++; // 변경 날짜가 있으면 회기 1개로 반영(이동)
-          else if (handledDates[d]) cancelCount++; // 변경 날짜가 없으면 그 날 회기 취소
+          (evByDate[d] || []).forEach((ev) => {
+            if (ev.status === "rescheduled") preCount++;
+            else if (ev.status === "same_day_cancel") sameDayCount++;
+            if (ev.new_date) movedCount++; // 변경 날짜가 있으면 회기 1개로 반영(이동)
+            else if (handledDates[d]) cancelCount++; // 변경 날짜가 없으면 그 날 회기 취소
+          });
         });
         // 추가 일정(extra)은 변동·취소 카운트에서 제외하고 건수만 따로 센다
-        const extraCount = Object.keys(extraByDate).length;
+        let extraCount = 0;
+        Object.keys(extraByDate).forEach((d) => { extraCount += (extraByDate[d] || []).length; });
 
         const byDate = {}, byOrigDate = {};
         active.forEach((s) => {
@@ -1748,7 +1804,10 @@
         const childEvents = state.events.filter((e) => e.child_id === child.id);
         const sum = nsCalcSchedule(child, childEvents, Date.now(), nsKstTodayStr(Date.now()));
         const evByDate = {};
-        childEvents.forEach((e) => { evByDate[e.event_date] = e; });
+        childEvents.forEach((e) => {
+          if (!evByDate[e.event_date]) evByDate[e.event_date] = [];
+          evByDate[e.event_date].push(e);
+        });
         const byDate = sum.byDate || {};
         const byOrigDate = sum.byOrigDate || {};
 
@@ -1770,7 +1829,10 @@
           const cell = h("div", "cal-cell");
           if (dateStr === todayStr) cell.classList.add("is-today");
 
-          const ev = evByDate[dateStr];
+          // 같은 날짜에 여러 기록(정기 + 추가 일정, 추가 일정 2건, 변동 기록 등)이 있을 수 있어 전부 표시한다.
+          const evs = evByDate[dateStr] || [];
+          const changeEvs = evs.filter((e) => e.status === "rescheduled" || e.status === "same_day_cancel");
+          const extraEvs = evs.filter((e) => e.status === "extra");
           const daySessions = byDate[dateStr] || [];
           const origSessions = byOrigDate[dateStr] || [];
 
@@ -1781,51 +1843,49 @@
           }
           cell.appendChild(dayHead);
 
-          const isExtraEv = ev && ev.status === "extra";
-          const isChangeEv = ev && (ev.status === "rescheduled" || ev.status === "same_day_cancel");
-          if (ev) {
-            if (isExtraEv) {
-              const exStart = ev.new_time || child.start_time;
-              const exEnd = ev.new_end_time || child.end_time;
-              cell.classList.add("is-extra");
-              cell.appendChild(h("div", "cal-pill extra", "+추가 " + exStart + "~" + exEnd));
-              if (ev.reason_text) cell.appendChild(h("div", "cal-pill extra-note", ev.reason_text));
-              if (ev.is_late_report) cell.appendChild(h("div", "cal-pill late", "보고누락"));
-            } else {
-              const ownerCls = ev.reason_owner === "child" ? "child" : "nolsaver";
-              const isSameDay = ev.status === "same_day_cancel";
-              if (isSameDay) cell.classList.add("is-sameday");
-              cell.classList.add(ev.reason_owner === "child" ? "is-child" : "is-nolsaver");
-              cell.appendChild(h("div", "cal-pill " + ownerCls + (isSameDay ? " sameday" : ""),
-                "[" + OWNER_SHORT[ev.reason_owner || "nolsaver"] + "] " + (STATUS_SHORT[ev.status] || ev.status)));
-              if (isChangeEv) {
-                const movedOut = origSessions.find((s) => s.date !== dateStr);
-                if (movedOut) {
-                  cell.appendChild(h("div", "cal-pill " + ownerCls,
-                    movedOut.no + "회 → " + movedOut.date.slice(5) + " " + movedOut.start));
-                } else {
-                  const sameDay = origSessions.find((s) => s.date === dateStr);
-                  if (sameDay) cell.appendChild(h("div", "cal-pill " + ownerCls, sameDay.start + "~" + sameDay.end));
-                }
-              }
-              if (ev.is_late_report) cell.appendChild(h("div", "cal-pill late", "보고누락"));
+          if (extraEvs.length > 0) cell.classList.add("is-extra");
+          if (changeEvs.some((e) => e.status === "same_day_cancel")) cell.classList.add("is-sameday");
+          if (changeEvs.some((e) => e.reason_owner === "child")) cell.classList.add("is-child");
+          if (changeEvs.some((e) => (e.reason_owner || "nolsaver") !== "child")) cell.classList.add("is-nolsaver");
+
+          extraEvs.forEach((ev) => {
+            const exStart = ev.new_time || child.start_time;
+            const exEnd = ev.new_end_time || child.end_time;
+            cell.appendChild(h("div", "cal-pill extra", "+추가 " + exStart + "~" + exEnd));
+            if (ev.reason_text) cell.appendChild(h("div", "cal-pill extra-note", ev.reason_text));
+            if (ev.is_late_report) cell.appendChild(h("div", "cal-pill late", "보고누락"));
+          });
+
+          changeEvs.forEach((ev) => {
+            const ownerCls = ev.reason_owner === "child" ? "child" : "nolsaver";
+            const isSameDay = ev.status === "same_day_cancel";
+            cell.appendChild(h("div", "cal-pill " + ownerCls + (isSameDay ? " sameday" : ""),
+              "[" + OWNER_SHORT[ev.reason_owner || "nolsaver"] + "] " + (STATUS_SHORT[ev.status] || ev.status)));
+            const movedOut = origSessions.find((s) => s.eventId === ev.id && s.date !== dateStr);
+            const sameDay = origSessions.find((s) => s.eventId === ev.id && s.date === dateStr);
+            if (movedOut) {
+              cell.appendChild(h("div", "cal-pill " + ownerCls,
+                movedOut.no + "회 → " + movedOut.date.slice(5) + " " + movedOut.start));
+            } else if (sameDay) {
+              cell.appendChild(h("div", "cal-pill " + ownerCls, sameDay.start + "~" + sameDay.end));
             }
-          }
+            if (ev.is_late_report) cell.appendChild(h("div", "cal-pill late", "보고누락"));
+          });
 
           daySessions.forEach((s) => {
-            if (isExtraEv && s.isExtra) return; // 추가 일정은 위의 '+추가' 표시로 갈음
-            if (isChangeEv && s.origDate === dateStr && s.date === dateStr) return;
+            if (s.isExtra) return; // 추가 일정은 위의 '+추가' 표시로 갈음
+            if (s.eventId && changeEvs.some((ev) => ev.id === s.eventId && s.origDate === dateStr)) return; // 이 날짜에서 생긴 변동 기록은 위 배지로 갈음
             const isMovedIn = s.moved || !s.regular;
             if (isMovedIn) {
-              if (!ev) cell.classList.add("is-moved-target");
+              if (changeEvs.length === 0 && extraEvs.length === 0) cell.classList.add("is-moved-target");
               cell.appendChild(h("div", "cal-pill moved", "변경 " + s.start + "~" + s.end));
             } else {
-              if (!ev) cell.classList.add("has-sched");
+              if (changeEvs.length === 0 && extraEvs.length === 0) cell.classList.add("has-sched");
               cell.appendChild(h("div", "cal-pill sched", s.start + "~" + s.end));
             }
           });
 
-          cell.addEventListener("click", () => openEventModal(child, dateStr, ev || null));
+          cell.addEventListener("click", () => openEventModal(child, dateStr));
           grid.appendChild(cell);
         }
 
@@ -2120,6 +2180,35 @@
       }
 
       // ---------- 일정 변동/취소 · 추가 일정 모달 ----------
+      // 날짜 클릭 → 1단계 메뉴(1. 새 일정 추가하기 / 2. 기존 일정 변경하기) → 2단계 목록 또는 폼
+      function evIsChange(e) { return !!(e && (e.status === "rescheduled" || e.status === "same_day_cancel")); }
+
+      function setEvTypeOptions(mode) {
+        const sel = document.getElementById("evType");
+        const opts = mode === "change"
+          ? [["rescheduled", "사전 일정 변동 및 취소"], ["same_day_cancel", "당일 일정 변동 및 취소"]]
+          : [["extra", "추가 일정 (새 회기)"], ["rescheduled", "사전 일정 변동 및 취소"], ["same_day_cancel", "당일 일정 변동 및 취소"]];
+        sel.textContent = "";
+        opts.forEach((pair) => {
+          const o = h("option", null, pair[1]);
+          o.value = pair[0];
+          sel.appendChild(o);
+        });
+      }
+
+      function setEventModalStep(step) {
+        document.getElementById("evMenuStep").style.display = step === "menu" ? "block" : "none";
+        document.getElementById("evPickStep").style.display = step === "pick" ? "block" : "none";
+        document.getElementById("evFormFields").style.display = step === "form" ? "grid" : "none";
+        document.getElementById("evExistingBox").style.display = step === "readonly" ? "grid" : "none";
+        document.getElementById("evBackBtn").style.display = (step === "pick" || step === "form" || step === "readonly") ? "inline-block" : "none";
+      }
+
+      function closeEventModal() {
+        document.getElementById("eventModal").classList.remove("open");
+        activeEventCtx = null;
+      }
+
       function syncEventFormVisibility() {
         const t = document.getElementById("evType").value;
         const isChange = t === "rescheduled" || t === "same_day_cancel";
@@ -2151,23 +2240,219 @@
           : "✅ 정상 보고: 기준 시간(" + formatDateTime(deadlineMs) + ") 이전 보고입니다.";
       }
 
+      // 그 날짜의 ① 정기 수업 ② 등록된 기록(event_date === 날짜) ③ 옮겨 온 보강일(new_date === 날짜)을 모은다.
+      function collectDateItems(child, dateStr) {
+        const childEvents = state.events.filter((e) => e.child_id === child.id);
+        const items = [];
+        const pd = nsParseDate(dateStr);
+        const isRegularDay = !!(pd && (child.weekday || []).map(Number).includes(pd.getUTCDay()));
+        const recordsHere = childEvents.filter((e) => e.event_date === dateStr);
+        const changeHere = recordsHere.filter((e) => evIsChange(e));
+        const extraHere = recordsHere.filter((e) => e.status === "extra");
+        const movedIn = childEvents.filter((e) => e.new_date === dateStr && e.event_date !== dateStr);
+        if (isRegularDay && changeHere.length === 0) items.push({ kind: "regular" });
+        changeHere.forEach((ev) => items.push({ kind: "event", ev: ev }));
+        extraHere.forEach((ev) => items.push({ kind: "event", ev: ev }));
+        movedIn.forEach((ev) => items.push({ kind: "moved-in", ev: ev }));
+        return items;
+      }
+
       function openEventModal(child, dateStr, existingEv) {
-        activeEventCtx = { child: child, dateStr: dateStr, ev: existingEv || null };
+        activeEventCtx = { child: child, dateStr: dateStr, ev: existingEv || null, mode: "menu", backStep: "menu" };
         evDeleteArmed = false;
         document.getElementById("eventModalTitle").textContent = child.name + " · " + dateStr;
         document.getElementById("eventModalSub").textContent =
           "놀세이버: " + child.teacher_name + " / 기본 시간: " + child.start_time + "~" + child.end_time;
+        if (existingEv) showEventEditForm(existingEv);
+        else showEventMenuStep();
+        document.getElementById("eventModal").classList.add("open");
+      }
 
+      function showEventMenuStep() {
+        if (!activeEventCtx) return;
+        activeEventCtx.mode = "menu";
+        activeEventCtx.ev = null;
+        activeEventCtx.backStep = "menu";
+        const dateStr = activeEventCtx.dateStr;
+        const child = activeEventCtx.child;
+        const dateRecords = state.events.filter((e) => e.child_id === child.id && (e.event_date === dateStr || e.new_date === dateStr));
+        document.getElementById("evMenuHint").textContent = dateRecords.length > 0
+          ? "이 날짜에는 이미 일정 기록이 " + dateRecords.length + "건 있어요. 새 일정을 추가하거나, 기존 일정을 골라 다시 변경할 수 있어요."
+          : "이 날짜에 어떤 작업을 할까요? 새 일정을 추가하거나 기존 일정을 변경할 수 있어요.";
+        document.getElementById("evSaveBtn").style.display = "none";
+        document.getElementById("evDeleteBtn").style.display = "none";
+        setEventModalStep("menu");
+      }
+
+      function showEventPickStep() {
+        if (!activeEventCtx) return;
+        activeEventCtx.mode = "pick";
+        activeEventCtx.ev = null;
+        activeEventCtx.backStep = "menu";
+        const child = activeEventCtx.child;
+        const dateStr = activeEventCtx.dateStr;
+        const list = document.getElementById("evPickList");
+        list.textContent = "";
+        const items = collectDateItems(child, dateStr);
+        document.getElementById("evPickEmpty").style.display = items.length ? "none" : "block";
+        items.forEach((item) => {
+          const btn = h("button", "ev-pick-item");
+          btn.type = "button";
+          const textWrap = h("div", "ev-pick-text");
+          const chips = [];
+          let title = "", sub = "";
+          if (item.kind === "regular") {
+            const pd = nsParseDate(dateStr);
+            title = "정기 수업 (매주 " + DOW_NAMES[pd.getUTCDay()] + "요일) · " + child.start_time + "~" + child.end_time;
+            sub = "아직 이 날짜에 변동·취소 기록이 없어요. 눌러서 사전/당일 일정 변동 및 취소를 새로 등록해요.";
+            chips.push({ text: "정기", cls: "status-ok" });
+          } else {
+            const ev = item.ev;
+            if (ev.status === "extra") {
+              const exStart = ev.new_time || child.start_time;
+              const exEnd = ev.new_end_time || child.end_time;
+              title = "[추가 일정] " + exStart + "~" + exEnd;
+              sub = ev.reason_text ? ev.reason_text : "메모 없음";
+              chips.push({ text: "추가 일정", cls: "status-ok" });
+            } else if (item.kind === "moved-in") {
+              const mvStart = ev.new_time || child.start_time;
+              const mvEnd = ev.new_end_time || child.end_time;
+              title = ev.event_date.slice(5).replace("-", "/") + "에서 옮겨 온 보강 일정 · " + mvStart + "~" + mvEnd;
+              sub = "[" + OWNER_LABEL[ev.reason_owner || "nolsaver"] + "] " + (STATUS_LABEL[ev.status] || ev.status) + (ev.reason_text ? " · " + ev.reason_text : "");
+              chips.push({ text: ev.status === "same_day_cancel" ? "당일" : "사전", cls: ev.reason_owner === "child" ? "status-warn" : "status-ok" });
+            } else {
+              title = "[" + OWNER_LABEL[ev.reason_owner || "nolsaver"] + "] " + (STATUS_LABEL[ev.status] || ev.status);
+              if (ev.new_date) {
+                const mvStart = ev.new_time || child.start_time;
+                const mvEnd = ev.new_end_time || child.end_time;
+                sub = "→ " + ev.new_date + " " + mvStart + "~" + mvEnd;
+              } else {
+                sub = "변경일 없음 (취소)";
+              }
+              if (ev.reason_text) sub += " · " + ev.reason_text;
+            }
+            if (ev.is_late_report) chips.push({ text: "보고누락", cls: "status-contract" });
+          }
+          textWrap.appendChild(h("div", "ev-pick-title", title));
+          if (sub) textWrap.appendChild(h("div", "ev-pick-sub", sub));
+          if (chips.length) {
+            const cw = h("div", "ev-pick-chips");
+            chips.forEach((c) => cw.appendChild(h("span", "status-chip " + c.cls, c.text)));
+            textWrap.appendChild(cw);
+          }
+          btn.appendChild(textWrap);
+          btn.appendChild(h("span", "ev-pick-arrow", "›"));
+          btn.addEventListener("click", () => {
+            if (item.kind === "regular") showEventNewChangeForm();
+            else showEventEditForm(item.ev);
+          });
+          list.appendChild(btn);
+        });
+        document.getElementById("evSaveBtn").style.display = "none";
+        document.getElementById("evDeleteBtn").style.display = "none";
+        setEventModalStep("pick");
+      }
+
+      // 새 일정 추가 폼: 같은 날 기존 일정(정기 수업·다른 기록·옮겨 온 보강)이 있으면 시간 겹침만 안내한다.
+      function updateAddNote() {
+        if (!activeEventCtx || activeEventCtx.mode !== "add-extra") return;
+        const note = document.getElementById("evAddNote");
+        const child = activeEventCtx.child;
+        const dateStr = activeEventCtx.dateStr;
+        const childEvents = state.events.filter((e) => e.child_id === child.id);
+        const baseDur = nsDurationMinutes(child.start_time, child.end_time);
+        const existing = [];
+        const pd = nsParseDate(dateStr);
+        const isRegularDay = !!(pd && (child.weekday || []).map(Number).includes(pd.getUTCDay()));
+        const changeHere = childEvents.filter((e) => e.event_date === dateStr && evIsChange(e));
+        if (isRegularDay && changeHere.length === 0) existing.push({ start: child.start_time, end: child.end_time });
+        childEvents.forEach((e) => {
+          if (e.status === "extra" && e.event_date === dateStr) {
+            existing.push({ start: e.new_time || child.start_time, end: e.new_end_time || child.end_time });
+          } else if (evIsChange(e) && e.new_date === dateStr) {
+            const st = e.new_time || child.start_time;
+            const en = e.new_end_time || nsMinutesToTime(nsTimeToMinutes(st) + baseDur);
+            existing.push({ start: st, end: en });
+          }
+        });
+        if (existing.length === 0) { note.style.display = "none"; return; }
+        const exStart = document.getElementById("evExtraStart").value || child.start_time;
+        const exEnd = document.getElementById("evExtraEnd").value || child.end_time;
+        const b1 = nsTimeToMinutes(exStart), b2 = nsTimeToMinutes(exEnd);
+        let overlap = false;
+        existing.forEach((s) => {
+          const a1 = nsTimeToMinutes(s.start), a2 = nsTimeToMinutes(s.end);
+          if (b1 < a2 && a1 < b2) overlap = true;
+        });
+        note.style.display = "block";
+        note.className = "ev-note" + (overlap ? " warn" : "");
+        note.textContent = "이 날짜의 기존 일정: " + existing.map((s) => s.start + "~" + s.end).join(", ")
+          + " (" + existing.length + "회기)" + (overlap ? " — 새로 추가할 시간과 겹쳐요. 겹치지 않게 조정해 주세요." : " — 별도 회기로 추가돼요.");
+      }
+
+      function showEventAddForm() {
+        if (!activeEventCtx) return;
+        const child = activeEventCtx.child;
+        activeEventCtx.mode = "add-extra";
+        activeEventCtx.ev = null;
+        activeEventCtx.backStep = "menu";
+        setEvTypeOptions("extra-only");
+        document.getElementById("evType").value = "extra";
+        document.getElementById("evTypeField").style.display = "none";
+        document.getElementById("evFixedType").style.display = "block";
+        document.getElementById("evFormHint").textContent =
+          "이 날짜에 새 일정(추가 일정·새 회기)을 추가해요. 이미 정기 수업이나 다른 기록이 있어도 덮어쓰지 않고 별도로 새로 추가돼요. (예: 정기 수업 2시간 + 추가 일정 2시간 = 2회기·4시간)";
+        document.getElementById("evExtraStart").value = child.start_time;
+        document.getElementById("evExtraEnd").value = child.end_time;
+        document.getElementById("evExtraMemo").value = "";
+        const saveBtn = document.getElementById("evSaveBtn");
+        saveBtn.style.display = "block";
+        saveBtn.disabled = false;
+        saveBtn.textContent = "등록";
+        document.getElementById("evDeleteBtn").style.display = "none";
+        syncEventFormVisibility();
+        updateAddNote();
+        setEventModalStep("form");
+      }
+
+      function showEventNewChangeForm() {
+        if (!activeEventCtx) return;
+        const child = activeEventCtx.child;
+        activeEventCtx.mode = "new-change";
+        activeEventCtx.ev = null;
+        activeEventCtx.backStep = "pick";
+        setEvTypeOptions("change");
+        document.getElementById("evType").value = "rescheduled";
+        document.getElementById("evTypeField").style.display = "flex";
+        document.getElementById("evFixedType").style.display = "none";
+        document.getElementById("evFormHint").textContent =
+          "정기 수업(" + child.start_time + "~" + child.end_time + ")에 대한 사전/당일 일정 변동 및 취소를 새로 등록해요.";
+        document.getElementById("evBy").value = "nolsaver";
+        document.getElementById("evNewDate").value = "";
+        document.getElementById("evNewStart").value = child.start_time;
+        document.getElementById("evNewEnd").value = child.end_time;
+        document.getElementById("evReason").value = "";
+        const saveBtn = document.getElementById("evSaveBtn");
+        saveBtn.style.display = "block";
+        saveBtn.disabled = false;
+        saveBtn.textContent = "등록";
+        document.getElementById("evDeleteBtn").style.display = "none";
+        syncEventFormVisibility();
+        setEventModalStep("form");
+      }
+
+      function showEventEditForm(existingEv) {
+        if (!activeEventCtx || !existingEv) return;
+        const child = activeEventCtx.child;
+        activeEventCtx.ev = existingEv;
+        activeEventCtx.mode = "edit";
+        activeEventCtx.backStep = "pick";
         const existingBox = document.getElementById("evExistingBox");
-        const formFields = document.getElementById("evFormFields");
         const saveBtn = document.getElementById("evSaveBtn");
         const deleteBtn = document.getElementById("evDeleteBtn");
-        const formHint = document.getElementById("evFormHint");
-
-        const canEdit = !!(existingEv && isMyChild(child));
 
         // 이미 등록된 기록: 본인(로그인한 놀세이버) 담당 아동이면 수정·삭제, 아니면 읽기 전용
-        if (existingEv && !canEdit) {
+        if (!isMyChild(child)) {
           existingBox.textContent = "";
           const addRow = (label, value) => {
             const row = h("div", "ro-row");
@@ -2198,68 +2483,40 @@
           }
           const noteText = teacherSession.name
             ? "이 기록은 " + (child.teacher_name || "담당 놀세이버") + "님 본인 또는 관리자만 수정할 수 있어요."
-            : "이미 등록된 기록은 본인이 수정·삭제할 수 없어요. 본인 기록을 수정하려면 위에서 놀세이버 로그인을 해 주세요. (관리자는 관리자 화면에서 수정·삭제)";
+            : "본인 기록을 수정하려면 위에서 놀세이버 로그인을 해 주세요. (관리자는 관리자 화면에서 수정·삭제할 수 있어요)";
           existingBox.appendChild(h("div", "ro-note", noteText));
           existingBox.style.display = "grid";
-          formFields.style.display = "none";
           saveBtn.style.display = "none";
           deleteBtn.style.display = "none";
+          setEventModalStep("readonly");
           document.getElementById("eventModal").classList.add("open");
           return;
         }
 
         existingBox.style.display = "none";
-        formFields.style.display = "grid";
-
+        setEvTypeOptions("edit");
         const typeSel = document.getElementById("evType");
-        const bySel = document.getElementById("evBy");
-        const newDate = document.getElementById("evNewDate");
-        const newStart = document.getElementById("evNewStart");
-        const newEnd = document.getElementById("evNewEnd");
-        const reason = document.getElementById("evReason");
-        const exStart = document.getElementById("evExtraStart");
-        const exEnd = document.getElementById("evExtraEnd");
-        const exMemo = document.getElementById("evExtraMemo");
-
-        if (existingEv) {
-          // 본인 담당 아동의 기록 수정
-          saveBtn.style.display = "block";
-          saveBtn.disabled = false;
-          saveBtn.textContent = "수정 저장";
-          deleteBtn.style.display = "inline-block";
-          deleteBtn.disabled = false;
-          deleteBtn.textContent = "기록 삭제";
-          formHint.textContent = "본인이 등록한 기록이에요. 내용을 고친 뒤 '수정 저장'을 누르거나 '기록 삭제'로 지울 수 있어요.";
-          typeSel.value = existingEv.status;
-          bySel.value = existingEv.reason_owner || "nolsaver";
-          newDate.value = existingEv.new_date || "";
-          newStart.value = existingEv.new_time || child.start_time;
-          newEnd.value = existingEv.new_end_time || child.end_time;
-          reason.value = existingEv.reason_text || "";
-          exStart.value = existingEv.new_time || child.start_time;
-          exEnd.value = existingEv.new_end_time || child.end_time;
-          exMemo.value = existingEv.reason_text || "";
-        } else {
-          saveBtn.style.display = "block";
-          saveBtn.disabled = false;
-          saveBtn.textContent = "등록";
-          deleteBtn.style.display = "none";
-          deleteBtn.textContent = "기록 삭제";
-          formHint.textContent = "아직 기록이 없는 날짜예요. 일정을 새로 등록하면 바로 반영돼요.";
-          const pd = nsParseDate(dateStr);
-          const isRegularDay = !!(pd && (child.weekday || []).map(Number).includes(pd.getUTCDay()));
-          typeSel.value = isRegularDay ? "rescheduled" : "extra";
-          bySel.value = "nolsaver";
-          newDate.value = "";
-          newStart.value = child.start_time;
-          newEnd.value = child.end_time;
-          reason.value = "";
-          exStart.value = child.start_time;
-          exEnd.value = child.end_time;
-          exMemo.value = "";
-        }
-
+        document.getElementById("evTypeField").style.display = "flex";
+        document.getElementById("evFixedType").style.display = "none";
+        saveBtn.style.display = "block";
+        saveBtn.disabled = false;
+        saveBtn.textContent = "수정 저장";
+        deleteBtn.style.display = "inline-block";
+        deleteBtn.disabled = false;
+        deleteBtn.textContent = "기록 삭제";
+        document.getElementById("evFormHint").textContent =
+          "이미 등록된 기록이에요. 날짜·시간·구분·사유를 다시 바꾼 뒤 '수정 저장'을 누르거나 '기록 삭제'로 지울 수 있어요.";
+        typeSel.value = existingEv.status;
+        document.getElementById("evBy").value = existingEv.reason_owner || "nolsaver";
+        document.getElementById("evNewDate").value = existingEv.new_date || "";
+        document.getElementById("evNewStart").value = existingEv.new_time || child.start_time;
+        document.getElementById("evNewEnd").value = existingEv.new_end_time || child.end_time;
+        document.getElementById("evReason").value = existingEv.reason_text || "";
+        document.getElementById("evExtraStart").value = existingEv.new_time || child.start_time;
+        document.getElementById("evExtraEnd").value = existingEv.new_end_time || child.end_time;
+        document.getElementById("evExtraMemo").value = existingEv.reason_text || "";
         syncEventFormVisibility();
+        setEventModalStep("form");
         document.getElementById("eventModal").classList.add("open");
       }
 
@@ -2310,9 +2567,11 @@
         let error = null;
         try {
           if (existing) {
+            // 반드시 id 기준으로 수정한다 (같은 날짜에 여러 기록이 있을 수 있으므로 child_id+event_date로 덮어쓰지 않는다)
             const res = await sb.from("schedule_events").update(payload).eq("id", existing.id);
             error = res.error;
           } else {
+            // 항상 새 행을 추가한다 (같은 날짜에 정기 수업·다른 기록이 있어도 그대로 둔 채 새로 추가)
             const res = await sb.from("schedule_events").insert({
               child_id: child.id,
               event_date: dateStr,
@@ -2327,12 +2586,6 @@
         setSaving(false);
 
         if (error) {
-          if (error.code === "23505") {
-            document.getElementById("eventModal").classList.remove("open");
-            await loadAll(true);
-            showToast("이미 등록된 기록이 있어요. 화면을 새로 불러온 뒤 다시 확인해 주세요");
-            return;
-          }
           showToast("저장에 실패했어요: " + (error.message || error));
           return;
         }
@@ -2650,12 +2903,19 @@
       document.getElementById("evType").addEventListener("change", syncEventFormVisibility);
       document.getElementById("evNewDate").addEventListener("change", updateReportStatusPreview);
       document.getElementById("evNewStart").addEventListener("change", updateReportStatusPreview);
-      document.getElementById("evExtraStart").addEventListener("change", updateReportStatusPreview);
-      document.getElementById("evExtraStart").addEventListener("input", updateReportStatusPreview);
-
-      document.getElementById("evCloseBtn").addEventListener("click", () => {
-        document.getElementById("eventModal").classList.remove("open");
+      document.getElementById("evExtraStart").addEventListener("change", () => { updateReportStatusPreview(); updateAddNote(); });
+      document.getElementById("evExtraStart").addEventListener("input", () => { updateReportStatusPreview(); updateAddNote(); });
+      document.getElementById("evExtraEnd").addEventListener("change", updateAddNote);
+      document.getElementById("evExtraEnd").addEventListener("input", updateAddNote);
+      document.getElementById("evAddNewBtn").addEventListener("click", showEventAddForm);
+      document.getElementById("evChangeExistingBtn").addEventListener("click", showEventPickStep);
+      document.getElementById("evBackBtn").addEventListener("click", () => {
+        if (!activeEventCtx) return;
+        if (activeEventCtx.backStep === "pick") showEventPickStep();
+        else showEventMenuStep();
       });
+
+      document.getElementById("evCloseBtn").addEventListener("click", closeEventModal);
       document.getElementById("evSaveBtn").addEventListener("click", saveEvent);
       document.getElementById("evDeleteBtn").addEventListener("click", deleteActiveEvent);
       document.getElementById("tNameSelect").addEventListener("change", syncTeacherNameInput);
@@ -2695,7 +2955,7 @@
       });
       document.getElementById("retryBtn").addEventListener("click", () => loadAll(false));
       document.getElementById("eventModal").addEventListener("click", (e) => {
-        if (e.target && e.target.id === "eventModal") document.getElementById("eventModal").classList.remove("open");
+        if (e.target && e.target.id === "eventModal") closeEventModal();
       });
 
       document.addEventListener("visibilitychange", () => {
