@@ -1,8 +1,9 @@
 # 놀세이버 간편 일정관리 웹 — 세팅 메모
 
-## 라이브 주소 (GitHub Pages, public 저장소 `syeoni2835/nolsaver`, main / root)
-- 공유자 화면: https://syeoni2835.github.io/nolsaver/
-- 관리자 화면: https://syeoni2835.github.io/nolsaver/admin.html
+## 라이브 주소 (GitHub Pages, public 저장소 `savewkddkwl/nolsaver`, main / root)
+- 공유자 화면: https://savewkddkwl.github.io/nolsaver/
+- 관리자 화면: https://savewkddkwl.github.io/nolsaver/admin.html
+- (2026-12-28 GitHub 아이디 `syeoni2835` → `savewkddkwl` 변경. 예전 `syeoni2835.github.io/nolsaver/`는 GitHub Pages 리다이렉트가 없어 열리지 않으니 새 주소로 공유)
 
 ## Supabase (조직 `nolsaver`, Free 플랜, 리전 Northeast Asia (Seoul) ap-northeast-2)
 - 프로젝트: `nolsaver-schedule` (ref `uawnmverfqqwbncuofta`)
