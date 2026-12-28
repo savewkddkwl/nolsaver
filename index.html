@@ -597,6 +597,75 @@
 
     .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
 
+    .role-notice {
+      background: var(--primary-soft);
+      border: 1.5px solid var(--primary);
+      color: var(--ink);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    .role-notice strong { font-weight: 800; }
+    .role-notice a { color: var(--primary); font-weight: 800; }
+
+    .add-child-btn {
+      width: 100%;
+      border: 1.5px dashed var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 800;
+      padding: 10px 12px;
+      border-radius: 11px;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
+    .dow-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .dow-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+
+    .dow-chip {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 0;
+      border-radius: 9px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .dow-chip.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .readonly-box {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      display: grid;
+      gap: 6px;
+    }
+
+    .readonly-box .ro-row { display: flex; gap: 8px; }
+    .readonly-box .ro-label { color: var(--ink-muted); font-weight: 700; min-width: 64px; white-space: nowrap; }
+    .readonly-box .ro-note { margin-top: 4px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--ink-muted); font-size: 12.5px; font-weight: 700; line-height: 1.45; }
+
     .toast {
       position: fixed;
       left: 50%;
@@ -630,6 +699,10 @@
       <p class="subtitle" id="ruleSummaryText">기준 불러오는 중…</p>
     </header>
 
+    <div class="role-notice" id="roleNotice">
+      🙋 공유자는 <strong>아동 정기 일정</strong>과 <strong>날짜별 변동·당일취소</strong>를 새로 등록할 수 있어요. 이미 올라간 일정의 수정·삭제는 <a href="./admin.html">관리자 화면</a>에서 합니다.
+    </div>
+
     <div class="load-error" id="loadErrorBox">
       <span id="loadErrorText">데이터를 불러오지 못했어요.</span>
       <button type="button" class="secondary-btn" id="retryBtn">다시 시도</button>
@@ -656,6 +729,8 @@
           </select>
         </div>
 
+        <button type="button" class="add-child-btn" id="openAddChildBtn">＋ 새 아동 정기 일정 등록</button>
+
         <div class="child-chips" id="childChips"></div>
         <div class="child-meta-banner" id="childMetaBanner" style="display:none;"></div>
 
@@ -674,7 +749,7 @@
         </div>
 
         <div id="calendarWrap"></div>
-        <p class="hint-text">날짜를 누르면 일정변동·당일취소와 사유를 입력하거나 수정할 수 있어요.</p>
+        <p class="hint-text">날짜를 누르면 일정변동·당일취소와 사유를 <strong>새로 기록</strong>할 수 있어요. 이미 등록된 기록의 수정·삭제는 관리자 화면에서 해요.</p>
       </div>
     </section>
 
@@ -719,13 +794,16 @@
     </section>
   </div>
 
-  <!-- 날짜 클릭: 변동 / 취소 입력·수정 -->
+  <!-- 날짜 클릭: 새 변동 / 취소 입력 (이미 등록된 기록은 읽기 전용) -->
   <div class="modal-backdrop" id="eventModal" role="dialog" aria-modal="true">
     <div class="modal">
       <h3 id="eventModalTitle">일정 상태 · 변동 기록</h3>
       <p id="eventModalSub"></p>
 
-      <div class="form-grid">
+      <div id="evExistingBox" class="readonly-box" style="display:none;"></div>
+
+      <div id="evFormFields" class="form-grid">
+        <p class="hint-text" style="margin:0 0 2px;">아직 기록이 없는 날짜예요. 변동·당일취소를 새로 등록하면 바로 반영돼요.</p>
         <label class="field">
           구분
           <select id="evType">
@@ -771,9 +849,69 @@
 
       <div class="modal-actions">
         <button type="button" class="secondary-btn" id="evCloseBtn">닫기</button>
-        <button type="button" class="primary-btn" id="evSaveBtn" style="flex:1">저장</button>
+        <button type="button" class="primary-btn" id="evSaveBtn" style="flex:1">등록</button>
       </div>
-      <p class="hint-text" id="evDeleteHint" style="display:none;">기록 삭제는 관리자 화면에서만 할 수 있어요.</p>
+      <p class="hint-text" id="evEditHint" style="display:none;">이미 등록된 기록은 공유자 화면에서 수정·삭제할 수 없어요. 수정·삭제가 필요하면 <a href="./admin.html">관리자 화면</a>에서 해 주세요.</p>
+    </div>
+  </div>
+
+  <!-- 새 아동 정기 일정 등록 (공유자) -->
+  <div class="modal-backdrop" id="childModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3>새 아동 정기 일정 등록</h3>
+      <p>아동의 정기 수업 일정을 등록하면 달력과 전체 현황에 바로 반영돼요. 한 번 올린 정기 일정의 수정·삭제는 관리자 화면에서 할 수 있어요.</p>
+      <form id="childForm" class="form-grid">
+        <div class="form-row-2">
+          <label class="field">
+            놀세이버(놀이 교사) 이름
+            <input type="text" id="regTeacher" required placeholder="예: 김민지" />
+          </label>
+          <label class="field">
+            아동 이름 (별칭)
+            <input type="text" id="regChild" required placeholder="예: 김ㅇㅇ" />
+          </label>
+        </div>
+        <div class="dow-field">
+          <span>매주 수업 요일 (여러 개 선택 가능)</span>
+          <div class="dow-picker" id="dowPicker">
+            <button type="button" class="dow-chip" data-dow="1">월</button>
+            <button type="button" class="dow-chip" data-dow="2">화</button>
+            <button type="button" class="dow-chip" data-dow="3">수</button>
+            <button type="button" class="dow-chip" data-dow="4">목</button>
+            <button type="button" class="dow-chip" data-dow="5">금</button>
+            <button type="button" class="dow-chip" data-dow="6">토</button>
+            <button type="button" class="dow-chip" data-dow="0">일</button>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            시작 시간
+            <input type="time" id="regStartTime" required value="17:30" />
+          </label>
+          <label class="field">
+            종료 시간
+            <input type="time" id="regEndTime" required value="19:30" />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field">
+            적용 시작일 (선택)
+            <input type="date" id="regStartDate" />
+          </label>
+          <label class="field">
+            적용 종료일 (선택)
+            <input type="date" id="regEndDate" />
+          </label>
+        </div>
+        <label class="field">
+          비고 (선택)
+          <input type="text" id="regNote" placeholder="예: 계약 기간, 특이사항" />
+        </label>
+        <div class="modal-actions" style="margin-top:4px;">
+          <button type="button" class="secondary-btn" id="childCloseBtn">닫기</button>
+          <button type="submit" class="primary-btn" id="childSaveBtn" style="flex:1">아동 일정 등록</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1074,7 +1212,7 @@
         if (!child) {
           wrap.appendChild(h("div", "empty-state",
             state.children.length === 0
-              ? "아직 등록된 아동이 없어요. 관리자가 아동을 등록하면 여기에 표시됩니다."
+              ? "아직 등록된 아동이 없어요. 위의 '＋ 새 아동 정기 일정 등록' 버튼으로 첫 아동의 정기 일정을 등록해 주세요."
               : "아동을 선택해 주세요."));
           return;
         }
@@ -1347,28 +1485,16 @@
       }
 
       function updateReportStatusPreview() {
-        if (!activeEventCtx) return;
+        if (!activeEventCtx || activeEventCtx.ev) return;
         const status = document.getElementById("evType").value;
         const box = document.getElementById("evReportStatusBox");
         if (status !== "rescheduled" && status !== "same_day_cancel") { box.style.display = "none"; return; }
         box.style.display = "block";
 
-        const existing = activeEventCtx.ev;
-        if (existing && existing.late_override === "ok") {
-          box.className = "report-status-box ok";
-          box.textContent = "✅ 관리자 지정: '정상 보고'로 처리된 기록입니다.";
-          return;
-        }
-        if (existing && existing.late_override === "missed") {
-          box.className = "report-status-box late";
-          box.textContent = "⚠️ 관리자 지정: '보고누락'으로 표시된 기록입니다.";
-          return;
-        }
-
         const newDate = document.getElementById("evNewDate").value;
         const newStart = document.getElementById("evNewStart").value;
         const deadlineMs = computeDeadlineMs(activeEventCtx.child, activeEventCtx.dateStr, newDate, newStart, status);
-        const refMs = (existing && existing.reported_at) ? new Date(existing.reported_at).getTime() : Date.now();
+        const refMs = Date.now();
         const missed = refMs > deadlineMs;
 
         box.className = "report-status-box " + (missed ? "late" : "ok");
@@ -1383,31 +1509,59 @@
         document.getElementById("eventModalSub").textContent =
           "놀세이버: " + child.teacher_name + " / 기본 시간: " + child.start_time + "~" + child.end_time;
 
+        const existingBox = document.getElementById("evExistingBox");
+        const formFields = document.getElementById("evFormFields");
+        const saveBtn = document.getElementById("evSaveBtn");
+        const editHint = document.getElementById("evEditHint");
+
+        // 이미 등록된 기록은 읽기 전용 (수정·삭제는 관리자 화면에서만)
+        if (existingEv) {
+          existingBox.textContent = "";
+          const addRow = (label, value) => {
+            const row = h("div", "ro-row");
+            row.appendChild(h("span", "ro-label", label));
+            row.appendChild(h("span", null, value));
+            existingBox.appendChild(row);
+          };
+          addRow("구분", "[" + OWNER_LABEL[existingEv.reason_owner || "nolsaver"] + "] " + STATUS_LABEL[existingEv.status]);
+          if (existingEv.status === "rescheduled") {
+            let mt = existingEv.new_date || "날짜 변경 없음";
+            if (existingEv.new_date && (existingEv.new_time || existingEv.new_end_time)) {
+              mt += " " + (existingEv.new_time || child.start_time) + "~" + (existingEv.new_end_time || child.end_time);
+            }
+            addRow("변경 일정", mt);
+          }
+          addRow("사유", existingEv.reason_text || "(입력 없음)");
+          addRow("보고 시각", formatIso(existingEv.reported_at));
+          if (existingEv.is_late_report) addRow("보고누락", "⚠️ 보고누락으로 표시된 기록");
+          existingBox.appendChild(h("div", "ro-note",
+            "이미 등록된 기록은 공유자 화면에서 수정·삭제할 수 없어요. 수정·삭제가 필요하면 관리자 화면에서 해 주세요."));
+          existingBox.style.display = "grid";
+          formFields.style.display = "none";
+          saveBtn.style.display = "none";
+          editHint.style.display = "block";
+          document.getElementById("eventModal").classList.add("open");
+          return;
+        }
+
+        existingBox.style.display = "none";
+        formFields.style.display = "grid";
+        saveBtn.style.display = "block";
+        editHint.style.display = "none";
+
         const typeSel = document.getElementById("evType");
         const bySel = document.getElementById("evBy");
         const newDate = document.getElementById("evNewDate");
         const newStart = document.getElementById("evNewStart");
         const newEnd = document.getElementById("evNewEnd");
         const reason = document.getElementById("evReason");
-        const delHint = document.getElementById("evDeleteHint");
 
-        if (existingEv) {
-          typeSel.value = existingEv.status;
-          bySel.value = existingEv.reason_owner || "nolsaver";
-          newDate.value = existingEv.new_date || "";
-          newStart.value = existingEv.new_time || child.start_time;
-          newEnd.value = existingEv.new_end_time || child.end_time;
-          reason.value = existingEv.reason_text || "";
-          delHint.style.display = "block";
-        } else {
-          typeSel.value = "rescheduled";
-          bySel.value = "nolsaver";
-          newDate.value = "";
-          newStart.value = child.start_time;
-          newEnd.value = child.end_time;
-          reason.value = "";
-          delHint.style.display = "none";
-        }
+        typeSel.value = "rescheduled";
+        bySel.value = "nolsaver";
+        newDate.value = "";
+        newStart.value = child.start_time;
+        newEnd.value = child.end_time;
+        reason.value = "";
 
         syncEventFormVisibility();
         document.getElementById("eventModal").classList.add("open");
@@ -1417,14 +1571,13 @@
         saving = v;
         const btn = document.getElementById("evSaveBtn");
         btn.disabled = v;
-        btn.textContent = v ? "저장 중…" : "저장";
+        btn.textContent = v ? "등록 중…" : "등록";
       }
 
       async function saveEvent() {
-        if (!activeEventCtx || saving || !sb) return;
+        if (!activeEventCtx || activeEventCtx.ev || saving || !sb) return;
         const child = activeEventCtx.child;
         const dateStr = activeEventCtx.dateStr;
-        const existing = activeEventCtx.ev;
         const status = document.getElementById("evType").value;
         const reasonOwner = document.getElementById("evBy").value || "nolsaver";
         const reasonText = document.getElementById("evReason").value.trim();
@@ -1435,52 +1588,126 @@
           newTime = document.getElementById("evNewStart").value || child.start_time || null;
           newEnd = document.getElementById("evNewEnd").value || child.end_time || null;
         }
-        if ((status === "rescheduled" || status === "same_day_cancel") && !reasonOwner) {
-          showToast("사유 주체를 선택해 주세요");
-          return;
-        }
-
-        const payload = {
-          status: status,
-          reason_owner: reasonOwner,
-          reason_text: reasonText,
-          new_date: newDate,
-          new_time: newTime,
-          new_end_time: newEnd
-        };
 
         setSaving(true);
         let error = null;
         try {
-          if (existing) {
-            const res = await sb.from("schedule_events").update(payload).eq("id", existing.id);
-            error = res.error;
-          } else {
-            const res = await sb.from("schedule_events").insert({
-              child_id: child.id,
-              event_date: dateStr,
-              created_by_role: "sharer",
-              ...payload
-            });
-            error = res.error;
-            if (error && error.code === "23505") {
-              // 같은 날짜 기록이 다른 기기에서 먼저 저장된 경우 → 그 기록을 수정
-              const res2 = await sb.from("schedule_events").update(payload).eq("child_id", child.id).eq("event_date", dateStr);
-              error = res2.error;
-            }
-          }
+          const res = await sb.from("schedule_events").insert({
+            child_id: child.id,
+            event_date: dateStr,
+            status: status,
+            reason_owner: reasonOwner,
+            reason_text: reasonText,
+            new_date: newDate,
+            new_time: newTime,
+            new_end_time: newEnd,
+            created_by_role: "sharer"
+          });
+          error = res.error;
         } catch (err) {
           error = err;
         }
         setSaving(false);
 
         if (error) {
+          if (error.code === "23505") {
+            document.getElementById("eventModal").classList.remove("open");
+            await loadAll(true);
+            showToast("이미 등록된 기록이 있어요. 수정·삭제는 관리자 화면에서 해 주세요");
+            return;
+          }
           showToast("저장에 실패했어요: " + (error.message || error));
           return;
         }
         document.getElementById("eventModal").classList.remove("open");
         await loadAll(true);
         showToast("달력에 반영했어요");
+      }
+
+      // ---------- 새 아동 정기 일정 등록 (공유자) ----------
+      function getSelectedDows() {
+        return Array.from(document.querySelectorAll("#dowPicker .dow-chip.selected")).map((b) => Number(b.dataset.dow));
+      }
+
+      function resetChildForm() {
+        document.getElementById("regTeacher").value = "";
+        document.getElementById("regChild").value = "";
+        document.getElementById("regStartTime").value = "17:30";
+        document.getElementById("regEndTime").value = "19:30";
+        document.getElementById("regStartDate").value = "";
+        document.getElementById("regEndDate").value = "";
+        document.getElementById("regNote").value = "";
+        document.querySelectorAll("#dowPicker .dow-chip").forEach((c) => c.classList.remove("selected"));
+      }
+
+      let childSaving = false;
+      function openChildModal() {
+        resetChildForm();
+        document.getElementById("childModal").classList.add("open");
+      }
+
+      function closeChildModal() {
+        document.getElementById("childModal").classList.remove("open");
+      }
+
+      async function saveChild(e) {
+        if (e) e.preventDefault();
+        if (childSaving || !sb) return;
+        const teacher = document.getElementById("regTeacher").value.trim();
+        const name = document.getElementById("regChild").value.trim();
+        const weekdays = getSelectedDows();
+        const startTime = document.getElementById("regStartTime").value;
+        const endTime = document.getElementById("regEndTime").value;
+        const startDate = document.getElementById("regStartDate").value || null;
+        const endDate = document.getElementById("regEndDate").value || null;
+        const note = document.getElementById("regNote").value.trim();
+
+        if (!teacher || !name || weekdays.length === 0 || !startTime || !endTime) {
+          showToast("놀세이버·아동 이름, 요일, 시간을 모두 입력해 주세요");
+          return;
+        }
+        if (endDate && startDate && endDate < startDate) {
+          showToast("적용 종료일이 시작일보다 빨라요");
+          return;
+        }
+
+        childSaving = true;
+        const btn = document.getElementById("childSaveBtn");
+        btn.disabled = true;
+        btn.textContent = "등록 중…";
+
+        let error = null;
+        let data = null;
+        try {
+          const res = await sb.from("children").insert({
+            name: name,
+            teacher_name: teacher,
+            weekday: weekdays,
+            start_time: startTime,
+            end_time: endTime,
+            start_date: startDate,
+            end_date: endDate,
+            note: note
+          }).select("*").single();
+          error = res.error;
+          data = res.data;
+        } catch (err) {
+          error = err;
+        }
+
+        childSaving = false;
+        btn.disabled = false;
+        btn.textContent = "아동 일정 등록";
+
+        if (error) {
+          showToast("등록에 실패했어요: " + (error.message || error));
+          return;
+        }
+        closeChildModal();
+        document.getElementById("calTeacherFilter").value = "all";
+        if (data && data.id) selectedChildId = data.id;
+        await loadAll(true);
+        showToast("아동 정기 일정을 등록했어요");
       }
 
       // ---------- 이벤트 연결 ----------
@@ -1515,6 +1742,16 @@
         document.getElementById("eventModal").classList.remove("open");
       });
       document.getElementById("evSaveBtn").addEventListener("click", saveEvent);
+
+      document.getElementById("openAddChildBtn").addEventListener("click", openChildModal);
+      document.getElementById("childCloseBtn").addEventListener("click", closeChildModal);
+      document.getElementById("childForm").addEventListener("submit", saveChild);
+      document.querySelectorAll("#dowPicker .dow-chip").forEach((chip) => {
+        chip.addEventListener("click", () => chip.classList.toggle("selected"));
+      });
+      document.getElementById("childModal").addEventListener("click", (e) => {
+        if (e.target && e.target.id === "childModal") closeChildModal();
+      });
       document.getElementById("retryBtn").addEventListener("click", () => loadAll(false));
       document.getElementById("eventModal").addEventListener("click", (e) => {
         if (e.target && e.target.id === "eventModal") document.getElementById("eventModal").classList.remove("open");

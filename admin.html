@@ -667,7 +667,7 @@
     </header>
 
     <div class="admin-bar" id="adminBar">
-      <span>🔓 관리자 모드 · 아동 등록·정기일정·기준 설정·삭제가 가능해요</span>
+      <span>🔓 관리자 모드 · 공유자가 등록한 아동 정기 일정·변동을 포함해 수정·삭제, 계약서 반영 완료, 기준 설정이 가능해요</span>
       <div class="btn-group">
         <button type="button" class="secondary-btn" id="changePinBtn">비밀번호 변경</button>
         <button type="button" class="secondary-btn" id="lockBtn">잠그기</button>
@@ -720,7 +720,7 @@
         </div>
 
         <div id="calendarWrap"></div>
-        <p class="hint-text">날짜를 누르면 일정변동·당일취소 입력·수정, 보고누락 수동 조정, 기록 삭제를 할 수 있어요.</p>
+        <p class="hint-text">날짜를 누르면 일정변동·당일취소 입력·수정, 보고누락 수동 조정, 기록 삭제를 할 수 있어요. 공유자가 등록한 기록도 여기서 수정·삭제해요.</p>
       </div>
     </section>
 
@@ -768,6 +768,7 @@
     <section class="panel" id="panel-manage">
       <div class="card-box">
         <h2>🗓️ 아동 정기 일정 등록 (한 명씩 입력)</h2>
+        <p class="subtitle" style="margin-bottom:12px;">공유자 화면에서 등록한 아동도 아래 '등록된 아동 목록'에서 정기일정 수정·삭제까지 할 수 있어요. 정기일정을 바꾸면 계약서 변경 필요 알림이 생겨요.</p>
         <form id="childForm" class="form-grid">
           <div class="form-row-2">
             <label class="field">
@@ -820,7 +821,7 @@
       </div>
 
       <div class="card-box">
-        <h2>📚 등록된 아동 목록</h2>
+        <h2>📚 등록된 아동 목록 (정기일정 수정·삭제)</h2>
         <div id="registeredListWrap"></div>
       </div>
     </section>
